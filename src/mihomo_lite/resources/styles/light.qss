@@ -459,3 +459,29 @@ QLabel#Hint[state="success"] {
 QLabel#Hint[state="error"] {
     color: #d13438;
 }
+
+/* ---- tray / popup menus --------------------------------------------- */
+QMenu {
+    background-color: #ffffff;
+    border: 1px solid rgba(16, 21, 33, 0.12);
+    border-radius: 10px;
+    padding: 6px;
+    color: #101521;
+}
+QMenu::item {
+    background: transparent;
+    padding: 7px 26px 7px 14px;
+    border-radius: 7px;
+}
+QMenu::item:selected {
+    background: rgba(79, 123, 255, 0.16);
+    color: #101521;
+}
+QMenu::item:disabled {
+    color: rgba(16, 21, 33, 0.32);
+}
+QMenu::separator {
+    height: 1px;
+    background: rgba(16, 21, 33, 0.10);
+    margin: 5px 8px;
+}

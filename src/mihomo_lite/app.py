@@ -35,6 +35,7 @@ from mihomo_lite.ui.widgets.smooth_scroll import set_scroll_inverted
 from mihomo_lite.ui.widgets.wheel_guard import install_wheel_guard
 from mihomo_lite.utils.logger import setup_logging
 from mihomo_lite.utils.tasks import TaskRunner
+from mihomo_lite.utils.winapi import set_app_user_model_id
 
 log = logging.getLogger(__name__)
 
@@ -57,6 +58,9 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
 class MihomoLiteApp:
     def __init__(self, argv: list[str]) -> None:
         self._args = _parse_args(argv[1:])
+        # Windows groups taskbar buttons by AppUserModelID; without this a
+        # python.exe launch keeps the generic Python icon/grouping.
+        set_app_user_model_id(__app_id__)
         self.qt = QApplication(argv)
         self.qt.setApplicationName(__app_name__)
         self.qt.setApplicationDisplayName(__app_name__)

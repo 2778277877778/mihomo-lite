@@ -93,6 +93,19 @@ def terminate_pid(pid: int) -> bool:
         kernel32.CloseHandle(handle)
 
 
+def set_app_user_model_id(app_id: str) -> bool:
+    """Give the process a stable taskbar identity and icon grouping."""
+    if not is_windows():
+        return False
+    try:
+        shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+        shell32.SetCurrentProcessExplicitAppUserModelID.argtypes = [wintypes.LPCWSTR]
+        shell32.SetCurrentProcessExplicitAppUserModelID.restype = ctypes.c_long
+        return shell32.SetCurrentProcessExplicitAppUserModelID(app_id) == 0
+    except Exception:  # noqa: BLE001 - cosmetic only
+        return False
+
+
 def hide_console_window() -> None:
     """Hide the console window when running from a console build on Windows."""
     if not is_windows():

@@ -1,4 +1,4 @@
-# Mihomo Lite v0.6.3
+# Mihomo Lite v0.6.4
 
 Optional accelerated downloads, with both features off by default.
 
@@ -6,6 +6,10 @@ Optional accelerated downloads, with both features off by default.
 
 ### What changed
 
+- **New app icon and tray identity.** A new blue-violet glass squircle icon replaces the old mark,
+  with a multi-size ICO used by the taskbar, window and packaged executable. The process now sets
+  a Windows AppUserModelID so source runs are no longer grouped under the generic Python icon,
+  and the tray context menu has proper dark/light styling instead of a black popup.
 - **More responsive first page opens.** The Downloads page now scans the cross-profile node
   catalogue in the background (showing a loading state), and the Settings page inspects the
   core and wintun in one background task instead of blocking on `mihomo.exe -v`. The node
@@ -63,18 +67,21 @@ Optional accelerated downloads, with both features off by default.
 
 ### Verify
 
-- All existing tests plus the new download tests pass: `pytest` (243 tests).
+- All existing tests plus the new download tests pass: `pytest` (246 tests).
 - `ruff check src tests` is clean.
 - Listener syntax was checked against the bundled core (Mihomo v1.19.33) and a real core was
   started to confirm `name/type: mixed/listen: 127.0.0.1/port/proxy` binds correctly.
 
-Download `MihomoLite-Setup-0.6.3-x64.exe` or `MihomoLite-0.6.3-portable-x64.zip`.
+Download `MihomoLite-Setup-0.6.4-x64.exe` or `MihomoLite-0.6.4-portable-x64.zip`.
 Windows 10/11 x64; the installer is not code-signed yet.
 
 ## 中文
 
 ### 本次更新
 
+- **新图标与任务栏身份。** 全新的蓝紫玻璃圆角图标替换旧图标，提供多尺寸 ICO 供任务栏、窗口和
+  安装包使用。程序设置了 Windows AppUserModelID，源码运行时也不会再归到 Python 默认图标；托盘
+  右键菜单补齐深浅主题样式，不再全黑。
 - **首次打开页面更流畅。** Downloads 页改为后台扫描跨配置节点目录（显示加载状态），Settings 页
   用一次后台任务检查内核与 wintun，不再阻塞执行 `mihomo.exe -v`；节点目录增加线程锁，避免与
   连接生成 listeners 并发访问时冲突。
@@ -116,10 +123,10 @@ Windows 10/11 x64; the installer is not code-signed yet.
 
 ### 验证
 
-- 原有测试与新增下载测试全部通过：`pytest`（243 个测试）。
+- 原有测试与新增下载测试全部通过：`pytest`（246 个测试）。
 - `ruff check src tests` 无报错。
 - listeners 写法已对照内置内核（Mihomo v1.19.33）的官方文档与源码，并用真实内核启动验证
   `name/type: mixed/listen: 127.0.0.1/port/proxy` 能正常绑定。
 
-下载 `MihomoLite-Setup-0.6.3-x64.exe` 或 `MihomoLite-0.6.3-portable-x64.zip`。
+下载 `MihomoLite-Setup-0.6.4-x64.exe` 或 `MihomoLite-0.6.4-portable-x64.zip`。
 支持 Windows 10/11 x64，安装包暂未签名。

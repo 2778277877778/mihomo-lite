@@ -6,6 +6,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 
 from mihomo_lite.models.app_state import ConnectionState
+from mihomo_lite.system.paths import resource_path
 
 _STATE_COLORS = {
     ConnectionState.STOPPED: "#6b7280",
@@ -48,6 +49,13 @@ def _pixmap(size: int, state: ConnectionState, *, badge: bool) -> QPixmap:
 
 
 def app_icon() -> QIcon:
+    # Prefer the multi-resolution ICO used by the executable; Windows picks
+    # the right size for the taskbar and Alt-Tab switcher.
+    bundled = resource_path("resources", "icons", "app.ico")
+    if bundled.exists():
+        icon = QIcon(str(bundled))
+        if not icon.isNull():
+            return icon
     icon = QIcon()
     for size in (16, 24, 32, 48, 64, 128, 256):
         icon.addPixmap(_pixmap(size, ConnectionState.STOPPED, badge=False))
@@ -55,9 +63,29 @@ def app_icon() -> QIcon:
 
 
 def tray_icon(state: ConnectionState) -> QIcon:
+    base_path = resource_path("resources", "icons", "app.png")
+    base = QPixmap(str(base_path)) if base_path.exists() else QPixmap()
     icon = QIcon()
     for size in (16, 24, 32, 48, 64):
-        icon.addPixmap(_pixmap(size, state, badge=True))
+        if base.isNull():
+            icon.addPixmap(_pixmap(size, state, badge=True))
+            continue
+        pixmap = base.scaled(
+            size,
+            size,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        dot = max(5, int(size * 0.32))
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setBrush(QColor(_STATE_COLORS.get(state, "#6b7280")))
+        painter.setPen(QColor("#14161a"))
+        painter.drawEllipse(
+            QRectF(size - dot - 1, size - dot - 1, dot, dot)
+        )
+        painter.end()
+        icon.addPixmap(pixmap)
     return icon
 
 
