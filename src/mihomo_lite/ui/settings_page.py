@@ -522,8 +522,9 @@ class SettingsPage(QWidget):
         from mihomo_lite.ui.widgets.smooth_scroll import set_scroll_inverted
 
         set_scroll_inverted(settings.invert_scroll)
-        self._update_core_hint()
-        self._update_wintun_hint()
+        # Re-check the core in the background: core.ensure() runs '<core> -v'
+        # and must never block the event loop from a Save handler.
+        self._refresh_core_status_async()
         self._update_selected_nodes()
         self._sync_download_controls()
         download_note = ""

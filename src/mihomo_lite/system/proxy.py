@@ -401,9 +401,18 @@ class SystemProxy:
     def apply(self, server: str, bypass: str | None = None) -> ProxyState:
         """Point the system proxy at *server*, journaling the previous state."""
         previous = self._backend.read()
-        if not self._journal_path.exists():
-            self._write_journal(_usable_snapshot(previous))
         applied = previous.with_proxy(server, bypass)
+        journal = self._read_journal()
+        if journal is None:
+            snapshot = _usable_snapshot(previous)
+        else:
+            try:
+                snapshot = ProxyState.from_dict(journal.get("snapshot", {}))
+            except (TypeError, ValueError):
+                snapshot = _usable_snapshot(previous)
+        # Record both the original state and the state we are about to install.
+        # A later restore only runs while the live registry still matches it.
+        self._write_journal(snapshot, applied)
         try:
             self._backend.write(applied)
         except ProxyError:
@@ -431,6 +440,23 @@ class SystemProxy:
             self.clear_journal()
             return False
 
+        current = self._backend.read()
+        applied = _journal_applied(journal)
+        if applied is not None:
+            if not _same_proxy(current, applied):
+                log.warning(
+                    "the system proxy changed after Mihomo Lite enabled it; leaving the current setting"
+                )
+                self.clear_journal()
+                return False
+        elif current != snapshot and _loopback_endpoint(current.server) is None:
+            # Legacy journal without the applied marker: if the live setting is
+            # not our loopback proxy (or is already disabled), leave it alone.
+            log.warning(
+                "system proxy changed after the journal was written; leaving the current setting"
+            )
+            self.clear_journal()
+            return False
         snapshot = _usable_snapshot(snapshot)
         self._backend.write(snapshot)
         self.clear_journal()
@@ -440,7 +466,7 @@ class SystemProxy:
     def recover_if_stale(self) -> str:
         """Restore the proxy if a previous instance died while owning it.
 
-        Returns one of: "none", "restored", "active", "corrupt".
+        Returns one of: "none", "restored", "active", "corrupt", "changed".
         """
         journal = self._read_journal()
         if journal is None:
@@ -457,6 +483,25 @@ class SystemProxy:
         except (TypeError, ValueError):
             self.clear_journal()
             return "corrupt"
+        applied = _journal_applied(journal)
+        current = self._backend.read()
+        if applied is not None:
+            if not _same_proxy(current, applied):
+                log.warning(
+                    "system proxy changed after pid %s enabled it; leaving the current setting",
+                    owner,
+                )
+                self.clear_journal()
+                return "changed"
+        elif current.enabled and _loopback_endpoint(current.server) is None:
+            # Legacy journal without the applied state: never overwrite a
+            # foreign proxy that the user configured after the crash.
+            log.warning(
+                "system proxy was changed after pid %s exited; leaving the current setting",
+                owner,
+            )
+            self.clear_journal()
+            return "changed"
         snapshot = _usable_snapshot(snapshot)
         self._backend.write(snapshot)
         self.clear_journal()
@@ -484,11 +529,12 @@ class SystemProxy:
         except OSError as exc:
             log.warning("could not remove proxy journal: %s", exc)
 
-    def _write_journal(self, snapshot: ProxyState) -> None:
+    def _write_journal(self, snapshot: ProxyState, applied: ProxyState) -> None:
         payload = {
             "pid": self._owner_pid,
             "created_at": self._clock(),
             "snapshot": snapshot.to_dict(),
+            "applied": applied.to_dict(),
         }
         atomic_write_json(self._journal_path, payload)
 
@@ -500,6 +546,25 @@ class SystemProxy:
                 self.clear_journal()
             return None
         return data
+
+
+def _journal_applied(journal: dict) -> ProxyState | None:
+    raw = journal.get("applied")
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return ProxyState.from_dict(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _same_proxy(current: ProxyState, applied: ProxyState) -> bool:
+    """Compare the fields that identify who owns the proxy (ignore bypass)."""
+    return (
+        current.enabled == applied.enabled
+        and current.server == applied.server
+        and current.autoconfig_url == applied.autoconfig_url
+    )
 
 
 def describe_foreign_proxy(state: ProxyState, our_server: str) -> str | None:

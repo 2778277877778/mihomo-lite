@@ -174,6 +174,9 @@ class MihomoLiteApp:
             self.tray.notify(__app_name__, i18n.tr("Running in the background. Use the tray icon to open."))
 
         self.updates.start()
+        # Verify the core once in the background: '<core> -v' (plus an antivirus
+        # scan) must not freeze the first Connect.
+        self.runner.submit(self.core.ensure, on_error=lambda _message: None)
         self.updates.active_profile_updated.connect(
             lambda _profile: self.connection.reload_active_config()
         )

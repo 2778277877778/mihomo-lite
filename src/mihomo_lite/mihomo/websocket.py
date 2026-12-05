@@ -10,6 +10,7 @@ import asyncio
 import json
 import logging
 import threading
+import time
 from typing import Any
 
 import websockets
@@ -71,8 +72,24 @@ class TrafficSocket(QThread):
                     self.disconnected.emit(str(exc))
             if self._stop.is_set():
                 break
-            await asyncio.sleep(self._reconnect_delay)
+            await self._wait_before_reconnect(self._reconnect_delay)
             self._reconnect_delay = min(self._reconnect_delay * 2, 10.0)
+
+    async def _wait_before_reconnect(self, seconds: float) -> None:
+        """Sleep between attempts, but return promptly when stop() is requested.
+
+        A plain asyncio.sleep() keeps the thread alive for the whole backoff
+        window (up to 10 s), which is longer than the 4 s wait in
+        TrafficMonitor.stop().  The monitor would then drop a still-running
+        QThread, and Qt aborts the process from ~QThread ("QThread: Destroyed
+        while thread is still running"), skipping the system-proxy restore.
+        """
+        deadline = time.monotonic() + seconds
+        while not self._stop.is_set():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            await asyncio.sleep(min(0.1, remaining))
 
     async def _pump(self, socket: Any) -> None:
         while not self._stop.is_set():

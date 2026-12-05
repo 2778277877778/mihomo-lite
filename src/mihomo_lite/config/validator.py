@@ -125,7 +125,7 @@ def _validate_groups(data: dict[str, Any], result: ValidationResult) -> None:
         if group_type != "relay" and not members and not group.get("use"):
             result.add_error(f"proxy group '{name}' has no proxies")
         for member in members:
-            if member in ("DIRECT", "REJECT", group_names):
+            if member in {"DIRECT", "REJECT"} or member in group_names:
                 continue
             if member not in proxy_names and not _is_known_provider(member, provider_names):
                 result.add_warning(f"proxy group '{name}' references unknown proxy '{member}'")
@@ -167,7 +167,9 @@ def _validate_safety(data: dict[str, Any], result: ValidationResult) -> None:
 
     tun = data.get("tun")
     if isinstance(tun, dict) and tun.get("enable"):
-        result.add_warning("TUN mode is not supported in this version and will be disabled")
+        result.add_warning(
+            "the profile enables TUN; the app's own TUN setting decides whether it is used"
+        )
 
     listeners = data.get("listeners")
     if listeners:

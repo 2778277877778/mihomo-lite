@@ -13,6 +13,20 @@ from mihomo_lite.core.profile_manager import ProfileManager
 from mihomo_lite.core.state_manager import SettingsStore
 from mihomo_lite.mihomo.core_manager import CoreInfo
 from mihomo_lite.models.app_state import ConnectionState
+from mihomo_lite.system.proxy import ProxyState, SystemProxy
+
+
+class FakeProxyBackend:
+    """Keep these tests away from the real Windows proxy/registry."""
+
+    def __init__(self) -> None:
+        self.state = ProxyState()
+
+    def read(self) -> ProxyState:
+        return self.state
+
+    def write(self, state: ProxyState) -> None:
+        self.state = state
 
 P1 = """
 proxies:
@@ -117,6 +131,7 @@ def _harness(paths, qapp):
         api_factory=lambda *args, **kwargs: api,
         traffic=FakeTraffic(),
         catalog=DownloadCatalog(profiles),
+        proxy=SystemProxy(paths.proxy_journal, backend=FakeProxyBackend()),
     )
     return connection, settings, profiles, active, other, api
 
@@ -193,16 +208,21 @@ def test_disabled_features_never_resolve_the_catalog(paths, qapp, qtbot, monkeyp
     assert connection.session.download_listeners == ()
 
 
-def test_conflicting_selection_fails_connect(paths, qapp, qtbot):
+def test_stale_selection_falls_back_instead_of_failing_connect(paths, qapp, qtbot):
+    """A stale multi-node selection must never stop the VPN from connecting."""
     connection, settings, _profiles, _active, _other, _api = _harness(paths, qapp)
     settings.update(
         download_multithreaded=True,
         download_multi_node=True,
         download_nodes=["missing::node"],
     )
+    warnings: list[str] = []
+    connection.warning.connect(warnings.append)
     connection.connect()
-    qtbot.waitUntil(lambda: connection.state is ConnectionState.ERROR, timeout=4000)
-    assert connection.session is None
+    _wait_connected(qtbot, connection)
+    assert connection.session is not None
+    assert connection.session.download_listeners == ()
+    assert any("ignored" in message for message in warnings)
 
 
 def test_reload_applies_listeners_and_updates_session(paths, qapp, qtbot):

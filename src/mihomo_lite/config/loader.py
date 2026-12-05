@@ -13,6 +13,59 @@ import yaml
 from mihomo_lite.config.defaults import ALLOWED_PROFILE_SUFFIXES, MAX_PROFILE_BYTES
 from mihomo_lite.utils.exceptions import ConfigError
 
+# PyYAML keeps aliases as shared object references instead of expanding them.
+# A tiny document can therefore explode later in copy.deepcopy()/json.dumps().
+# Bound the expanded node count and nesting when the document is parsed.
+_MAX_EXPANDED_NODES = 400_000
+_MAX_YAML_DEPTH = 64
+
+
+def _validate_structure(value: Any, *, source: str) -> None:
+    """Reject recursive aliases and alias-expansion bombs before callers copy."""
+    budget = 0
+    stack: set[int] = set()
+
+    def walk(node: Any, depth: int) -> None:
+        nonlocal budget
+        if depth > _MAX_YAML_DEPTH:
+            raise ConfigError(f"{source} is nested too deeply")
+        if isinstance(node, dict):
+            ident = id(node)
+            if ident in stack:
+                raise ConfigError(f"{source} contains a recursive YAML alias")
+            stack.add(ident)
+            budget += 1
+            if budget > _MAX_EXPANDED_NODES:
+                raise ConfigError(
+                    f"{source} expands to too many YAML nodes (possible alias bomb)"
+                )
+            for key, item in node.items():
+                walk(key, depth + 1)
+                walk(item, depth + 1)
+            stack.remove(ident)
+            return
+        if isinstance(node, (list, tuple, set)):
+            ident = id(node)
+            if ident in stack:
+                raise ConfigError(f"{source} contains a recursive YAML alias")
+            stack.add(ident)
+            budget += 1
+            if budget > _MAX_EXPANDED_NODES:
+                raise ConfigError(
+                    f"{source} expands to too many YAML nodes (possible alias bomb)"
+                )
+            for item in node:
+                walk(item, depth + 1)
+            stack.remove(ident)
+            return
+        budget += 1
+        if budget > _MAX_EXPANDED_NODES:
+            raise ConfigError(
+                f"{source} expands to too many YAML nodes (possible alias bomb)"
+            )
+
+    walk(value, 0)
+
 
 def read_profile_text(path: Path) -> str:
     """Read a profile file, rejecting oversized or non-YAML inputs."""
@@ -50,6 +103,7 @@ def _parse_any(text: str, *, source: str) -> Any:
         raise ConfigError(f"{source} is not valid YAML{where}: {problem}") from exc
     if data is None:
         raise ConfigError(f"{source} is empty")
+    _validate_structure(data, source=source)
     return data
 
 

@@ -160,3 +160,40 @@ def test_disabled_state_clears_the_server():
 def test_state_roundtrip():
     state = ProxyState(flags=3, server="127.0.0.1:1", bypass="x", autoconfig_url="http://pac")
     assert ProxyState.from_dict(state.to_dict()) == state
+
+def test_restore_leaves_a_foreign_proxy_alone(paths):
+    original = ProxyState(flags=PROXY_TYPE_PROXY, server="127.0.0.1:7897")
+    backend = FakeBackend(original)
+    proxy = make_proxy(paths, backend)
+
+    proxy.apply("127.0.0.1:5000")
+    foreign = ProxyState(flags=PROXY_TYPE_PROXY, server="1.2.3.4:8080")
+    backend.write(foreign)
+
+    assert proxy.restore() is False
+    assert backend.state == foreign
+    assert not paths.proxy_journal.exists()
+
+
+def test_recovery_leaves_a_foreign_proxy_alone(paths):
+    original = ProxyState(flags=PROXY_TYPE_PROXY, server="127.0.0.1:7897")
+    backend = FakeBackend(original)
+    make_proxy(paths, backend, pid=111).apply("127.0.0.1:5000")
+    foreign = ProxyState(flags=PROXY_TYPE_PROXY, server="1.2.3.4:8080")
+    backend.write(foreign)
+
+    restarted = make_proxy(paths, backend, pid=222, checker=lambda _pid: False)
+    assert restarted.recover_if_stale() == "changed"
+    assert backend.state == foreign
+    assert not paths.proxy_journal.exists()
+
+
+def test_second_apply_updates_the_applied_marker(paths):
+    original = ProxyState(flags=PROXY_TYPE_PROXY, server="127.0.0.1:7897")
+    backend = FakeBackend(original)
+    proxy = make_proxy(paths, backend)
+
+    proxy.apply("127.0.0.1:5000")
+    proxy.apply("127.0.0.1:5001")
+    assert proxy.restore() is True
+    assert backend.state == original

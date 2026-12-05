@@ -8,12 +8,24 @@ from __future__ import annotations
 
 import logging
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
 from mihomo_lite.utils.exceptions import ApiError
 
 log = logging.getLogger(__name__)
+
+
+def _segment(value: str) -> str:
+    """Percent-encode one URL path segment.
+
+    Node and group names are user data: a name containing "?", "#" or "/" would
+    otherwise change the endpoint that is being called (httpx keeps those
+    characters as URL syntax), so "/proxies/a?b/delay" silently hits
+    "/proxies/a" and the request fails or touches the wrong node.
+    """
+    return quote(str(value), safe="")
 
 
 class MihomoAPI:
@@ -62,6 +74,10 @@ class MihomoAPI:
             raise ApiError("the Mihomo core API is not reachable") from exc
         except httpx.HTTPError as exc:
             raise ApiError(f"core API request failed: {exc}") from exc
+        except RuntimeError as exc:
+            # httpx raises RuntimeError when the shared client was closed by a
+            # disconnect while this background request was still in flight.
+            raise ApiError(f"the core API client was closed for {path}") from exc
 
         if response.status_code >= 400:
             detail = response.text.strip()[:200]
@@ -95,12 +111,12 @@ class MihomoAPI:
         return data if isinstance(data, dict) else {}
 
     def select_proxy(self, group: str, name: str) -> None:
-        self._request("PUT", f"/proxies/{group}", json={"name": name})
+        self._request("PUT", f"/proxies/{_segment(group)}", json={"name": name})
 
     def proxy_delay(self, name: str, url: str, *, timeout_ms: int = 5000) -> int:
         data = self._request(
             "GET",
-            f"/proxies/{name}/delay",
+            f"/proxies/{_segment(name)}/delay",
             params={"url": url, "timeout": timeout_ms},
         )
         if isinstance(data, dict):
@@ -113,7 +129,7 @@ class MihomoAPI:
     def group_delay(self, group: str, url: str, *, timeout_ms: int = 5000) -> dict[str, int]:
         data = self._request(
             "GET",
-            f"/group/{group}/delay",
+            f"/group/{_segment(group)}/delay",
             params={"url": url, "timeout": timeout_ms},
         )
         result: dict[str, int] = {}

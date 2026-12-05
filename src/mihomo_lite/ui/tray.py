@@ -83,6 +83,10 @@ class TrayController(QObject):
             else tr("Connect")
         )
         self._refresh_tooltip(state)
+        if state is ConnectionState.CONNECTED:
+            self.notify(tr("Mihomo Lite"), tr("Connected. Traffic is now going through Mihomo."))
+        elif state is ConnectionState.ERROR:
+            self.notify(tr("Mihomo Lite"), tr("The connection failed. Open the app for details."))
 
     def _refresh_tooltip(self, state: ConnectionState | None = None) -> None:
         if state is None:
@@ -90,7 +94,3 @@ class TrayController(QObject):
         profile = self._services.profiles.active_profile()
         name = profile.name if profile else "no profile"
         self._icon.setToolTip(f"Mihomo Lite - {state.label} ({name})")
-        if state is ConnectionState.CONNECTED:
-            self.notify(tr("Mihomo Lite"), tr("Connected. Traffic is now going through Mihomo."))
-        elif state is ConnectionState.ERROR:
-            self.notify(tr("Mihomo Lite"), tr("The connection failed. Open the app for details."))

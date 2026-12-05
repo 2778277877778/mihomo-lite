@@ -68,6 +68,9 @@ class ProxyManager(QObject):
     def _on_proxies(self, payload: object) -> None:
         if not isinstance(payload, dict):
             return
+        if self._api_provider() is None:
+            # The result arrived after a disconnect; do not repopulate the page.
+            return
         groups, nodes = parse_proxies(payload)
         self._groups = groups
         self._nodes = nodes
@@ -223,6 +226,11 @@ class ProxyManager(QObject):
 
     def _on_all_delays_done(self, results: object) -> None:
         self._batch_running = False
+        if self._api_provider() is None:
+            # Disconnected while the batch was running: drop the stale result
+            # instead of repopulating the proxy page.
+            self.batch_delay_finished.emit({})
+            return
         delays = results if isinstance(results, dict) else {}
         valid = {str(name): int(delay) for name, delay in delays.items() if int(delay) > 0}
         if valid:

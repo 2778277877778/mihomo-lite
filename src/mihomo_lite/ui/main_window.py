@@ -120,7 +120,8 @@ class TitleBar(QWidget):
 
         self._min = self._button("–", "WinButton", self._window.showMinimized)
         self._max = self._button("□", "WinButton", self._window.toggle_maximised)
-        self._close = self._button("✕", "WinClose", self._window.request_quit)
+        # Go through closeEvent so the "close to the tray" setting is honoured.
+        self._close = self._button("✕", "WinClose", self._window.close)
         for button in (self._min, self._max, self._close):
             layout.addWidget(button)
 
@@ -345,6 +346,10 @@ class MainWindow(QMainWindow):
         if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
             return
         # Short fade keeps page switches from feeling like a hard cut.
+        existing = page.graphicsEffect()
+        if existing is not None:
+            page.setGraphicsEffect(None)
+            existing.deleteLater()
         effect = QGraphicsOpacityEffect(page)
         effect.setOpacity(0.35)
         page.setGraphicsEffect(effect)
@@ -354,6 +359,7 @@ class MainWindow(QMainWindow):
         animation.setEndValue(1.0)
         animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         animation.finished.connect(lambda: page.setGraphicsEffect(None))
+        animation.finished.connect(animation.deleteLater)
         page._fade_animation = animation
         animation.start()
 
@@ -496,6 +502,10 @@ class MainWindow(QMainWindow):
             )
             return
         event.accept()
+        if not self._force_quit:
+            # quitOnLastWindowClosed is disabled, so an accepted close would
+            # otherwise leave a headless process (and the system proxy) running.
+            QApplication.instance().quit()
 
     def changeEvent(self, event: QEvent) -> None:  # noqa: N802 - Qt naming
         if event.type() == QEvent.Type.WindowStateChange:

@@ -44,7 +44,9 @@ def local_ip() -> str:
 
 def is_port_free(port: int, host: str = "127.0.0.1") -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Deliberately no SO_REUSEADDR: on Windows it lets a probe bind a port
+        # that another socket already owns, so a busy port would look free and
+        # the core would fail to bind it.
         try:
             sock.bind((host, port))
         except OSError:

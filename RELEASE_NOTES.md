@@ -1,4 +1,4 @@
-# Mihomo Lite v0.8.0
+# Mihomo Lite v0.8.1
 
 Optional accelerated downloads, with both features off by default.
 
@@ -6,6 +6,13 @@ Optional accelerated downloads, with both features off by default.
 
 ### What changed
 
+- **Security and stability fixes from the 2026-12 audit.** Traffic WebSocket reconnect backoff is
+  now interruptible, and shutdown restores the Windows system proxy before stopping the socket
+  and core. Proxy restore is ownership-checked, so a proxy changed by the user or another VPN is
+  no longer overwritten after a crash. Untrusted YAML aliases are bounded (400,000 expanded
+  nodes, depth 64, recursive aliases rejected), URL path segments are percent-encoded, closing
+  the window follows the close-to-tray setting, and the port probe no longer mistakes a busy
+  Windows port for a free one. Full details: `docs/AUDIT-REPORT-2026-12-05.md`.
 - **MUSE-style typography.** The UI now ships Inter, a close open substitute for Meta's
   proprietary Optimistic typeface used by Muse. Optimistic is preferred automatically when it
   is installed, with Inter used as the bundled fallback. Chinese text keeps the Windows UI font
@@ -76,18 +83,23 @@ Optional accelerated downloads, with both features off by default.
 
 ### Verify
 
-- All existing tests plus the new download tests pass: `pytest` (247 tests).
+- All existing tests plus the new download tests pass: `pytest` (260 tests).
 - `ruff check src tests` is clean.
 - Listener syntax was checked against the bundled core (Mihomo v1.19.33) and a real core was
   started to confirm `name/type: mixed/listen: 127.0.0.1/port/proxy` binds correctly.
 
-Download `MihomoLite-Setup-0.8.0-x64.exe` or `MihomoLite-0.8.0-portable-x64.zip`.
+Download `MihomoLite-Setup-0.8.1-x64.exe` or `MihomoLite-0.8.1-portable-x64.zip`.
 Windows 10/11 x64; the installer is not code-signed yet.
 
 ## 中文
 
 ### 本次更新
 
+- **2026-12 安全/稳定性审计修复。** 流量 WebSocket 重连退避可中断，退出时先恢复 Windows
+  系统代理再停止流量线程和内核；代理恢复增加所有权校验，崩溃后不再覆盖用户或其它 VPN 改过的
+  设置；不可信 YAML 别名增加展开预算（40 万节点、深度 64、拒绝递归别名）；节点/组名做 URL
+  段编码；关闭窗口遵循“关闭到托盘”设置；端口探测不再把 Windows 上已被占用的端口误判为空闲。
+  完整报告见 `docs/AUDIT-REPORT-2026-12-05.md`。
 - **MUSE 风格字体。** UI 内置 Inter —— Meta Optimistic（Muse 使用的专有字体）的开源近似替代。
   系统安装 Optimistic 时优先使用，否则使用内置 Inter；中文继续回退到 Windows 中文字体。
   SIL OFL 许可证随字体放在 `resources/fonts/OFL.txt`。
@@ -138,10 +150,10 @@ Windows 10/11 x64; the installer is not code-signed yet.
 
 ### 验证
 
-- 原有测试与新增下载测试全部通过：`pytest`（247 个测试）。
+- 原有测试与新增下载测试全部通过：`pytest`（260 个测试）。
 - `ruff check src tests` 无报错。
 - listeners 写法已对照内置内核（Mihomo v1.19.33）的官方文档与源码，并用真实内核启动验证
   `name/type: mixed/listen: 127.0.0.1/port/proxy` 能正常绑定。
 
-下载 `MihomoLite-Setup-0.8.0-x64.exe` 或 `MihomoLite-0.8.0-portable-x64.zip`。
+下载 `MihomoLite-Setup-0.8.1-x64.exe` 或 `MihomoLite-0.8.1-portable-x64.zip`。
 支持 Windows 10/11 x64，安装包暂未签名。

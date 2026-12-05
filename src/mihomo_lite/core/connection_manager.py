@@ -110,6 +110,7 @@ class ConnectionManager(QObject):
         self._download_listeners: tuple[DownloadListener, ...] = ()
         self._profile_name = ""
         self._generation = 0
+        self._retry_token = 0
         self._stop_reason: str | None = None
         self._mode = "system"
         self._connect_attempts = 0
@@ -145,18 +146,34 @@ class ConnectionManager(QObject):
     # -- startup recovery --------------------------------------------------
     def recover_after_crash(self) -> str:
         """Restore a proxy journal and reap a core left by a previous run."""
-        result = self._proxy.recover_if_stale()
+        try:
+            result = self._proxy.recover_if_stale()
+        except Exception as exc:  # noqa: BLE001 - startup must survive a locked registry
+            log.error("could not recover the system proxy setting: %s", exc)
+            self.warning.emit(f"Could not check the previous system proxy state: {exc}")
+            result = "unknown"
         if result == "restored":
             self.warning.emit(
                 "The previous session ended unexpectedly. Your original system proxy setting was restored."
             )
         elif result == "corrupt":
             self.warning.emit("A damaged proxy recovery record was found and discarded.")
-        elif result == "none" and self._proxy.repair_stale_loopback():
+        elif result == "changed":
             self.warning.emit(
-                "A stale local proxy setting was cleared; the Windows proxy is direct again."
+                "The Windows proxy was changed by another app after a previous crash; "
+                "Mihomo Lite left the current setting untouched."
             )
-            result = "repaired"
+        elif result == "none":
+            try:
+                repaired = self._proxy.repair_stale_loopback()
+            except Exception as exc:  # noqa: BLE001 - cosmetic cleanup only
+                log.warning("could not check for a stale system proxy: %s", exc)
+                repaired = False
+            if repaired:
+                self.warning.emit(
+                    "A stale local proxy setting was cleared; the Windows proxy is direct again."
+                )
+                result = "repaired"
         self._reap_orphan_core()
         return result
 
@@ -310,7 +327,15 @@ class ConnectionManager(QObject):
         """
         if not (settings.download_multithreaded and settings.download_multi_node):
             return (), []
-        extras, names = self._catalog.resolve(settings.download_nodes, data)
+        try:
+            extras, names = self._catalog.resolve(settings.download_nodes, data)
+        except ConfigError as exc:
+            # The accelerator is optional: a stale node selection (for example a
+            # subscription that rotated the node's parameters) must not stop the
+            # VPN itself from connecting.
+            log.warning("ignoring the multi-node download selection: %s", exc)
+            self.warning.emit(f"Multi-node download selection was ignored: {exc}")
+            return (), []
         if not names:
             return (), []
         avoid = {mixed_port, api_port} | set(avoid_ports or ())
@@ -494,6 +519,8 @@ class ConnectionManager(QObject):
 
     # -- disconnect --------------------------------------------------------
     def disconnect(self) -> None:
+        # Cancel any automatic retry that a failed startup scheduled.
+        self._retry_token += 1
         if self._state in (ConnectionState.STOPPED, ConnectionState.STOPPING):
             return
         self._stop_reason = "user"
@@ -504,19 +531,28 @@ class ConnectionManager(QObject):
             self._finish_stop()
 
     def _teardown(self) -> None:
-        """Order matters: the system proxy is restored before the core stops."""
+        """Order matters: restore the proxy first, then stop the socket and core.
+
+        The proxy must be restored before anything else can abort the process;
+        a hard-killed GUI leaves the journal behind and the Windows proxy points
+        at a listener that disappears.
+        """
+        self._restore_proxy(notify=True)
         self._traffic.stop()
-        try:
-            if self._proxy.owns_system_proxy():
-                self._proxy.restore()
-        except ProxyError as exc:
-            log.error("could not restore the system proxy: %s", exc)
-            self.warning.emit(f"Could not restore the system proxy: {exc}")
         self._close_api()
         if self._process.running:
             self._process.stop()
         else:
             self._finish_stop()
+
+    def _restore_proxy(self, *, notify: bool = False) -> None:
+        try:
+            if self._proxy.owns_system_proxy():
+                self._proxy.restore()
+        except Exception as exc:  # noqa: BLE001 - teardown must continue
+            log.error("could not restore the system proxy: %s", exc)
+            if notify:
+                self.warning.emit(f"Could not restore the system proxy: {exc}")
 
     def _close_api(self) -> None:
         if self._api is not None:
@@ -543,7 +579,9 @@ class ConnectionManager(QObject):
             )
             self._close_api()
             self._set_state(ConnectionState.STOPPED)
-            QTimer.singleShot(500, self._begin_connect)
+            self._retry_token += 1
+            token = self._retry_token
+            QTimer.singleShot(500, lambda: self._retry_connect(token))
             return
 
         if self._state in (ConnectionState.STARTING, ConnectionState.CONNECTED):
@@ -556,6 +594,14 @@ class ConnectionManager(QObject):
             )
             return
         log.debug("core stopped while already %s", self._state.value)
+
+    def _retry_connect(self, token: int) -> None:
+        """Run the scheduled startup retry unless the user cancelled it."""
+        if token != self._retry_token:
+            return
+        if self._state is not ConnectionState.STOPPED or self._stop_reason is not None:
+            return
+        self._begin_connect()
 
     def _finish_stop(self) -> None:
         self._traffic.stop()
@@ -619,16 +665,13 @@ class ConnectionManager(QObject):
         log.warning("force stopping the core")
         self._generation += 1
         self._stop_reason = "force"
+        self._retry_token += 1
         self._set_state(ConnectionState.STOPPING)
+        self._restore_proxy()
         try:
             self._traffic.stop()
         except Exception:  # noqa: BLE001
             pass
-        try:
-            if self._proxy.owns_system_proxy():
-                self._proxy.restore()
-        except ProxyError as exc:
-            log.error("force stop: could not restore the system proxy: %s", exc)
         self._close_api()
         try:
             self._process.kill_now()
@@ -647,15 +690,12 @@ class ConnectionManager(QObject):
         log.info("shutting down the connection manager")
         self._generation += 1
         self._stop_reason = "shutdown"
+        self._retry_token += 1
+        self._restore_proxy()
         try:
             self._traffic.stop()
         except Exception:  # noqa: BLE001
             pass
-        try:
-            if self._proxy.owns_system_proxy():
-                self._proxy.restore()
-        except ProxyError as exc:
-            log.error("shutdown: could not restore the system proxy: %s", exc)
         self._close_api()
         try:
             self._process.kill_now(timeout_ms)
