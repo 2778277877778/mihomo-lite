@@ -29,6 +29,15 @@ API; the two are distributed together as an aggregate and are not linked into on
   TUN mode is enabled. It is redistributed unmodified; the corresponding source is available
   from the upstream project at https://www.wintun.net/.
 
+## Inter (bundled font)
+
+- Project: https://github.com/rsms/inter
+- Version bundled: Inter variable TTF (see resources/fonts/Inter.ttf)
+- License: SIL Open Font License 1.1 (full text in resources/fonts/OFL.txt)
+- Redistribution: the font is shipped unmodified as `mihomo_lite/resources/fonts/Inter.ttf`.
+  It is an open substitute for Meta's proprietary Optimistic typeface used by Muse; if
+  Optimistic is installed locally, the UI prefers it, otherwise it falls back to Inter.
+
 ## PySide6 / Qt
 
 - https://www.qt.io/qt-for-python

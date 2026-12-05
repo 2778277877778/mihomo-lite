@@ -11,6 +11,7 @@ block_cipher = None
 datas = [
     (str(SRC / "mihomo_lite" / "resources" / "styles"), "mihomo_lite/resources/styles"),
     (str(SRC / "mihomo_lite" / "resources" / "icons"), "mihomo_lite/resources/icons"),
+    (str(SRC / "mihomo_lite" / "resources" / "fonts"), "mihomo_lite/resources/fonts"),
 ]
 
 a = Analysis(

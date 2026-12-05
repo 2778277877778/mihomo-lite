@@ -61,6 +61,8 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
 - Optional TUN mode (mixed/system/gVisor stacks) with automatic elevation and wintun setup
 - Automatic subscription updates every 1-48 hours, with the previous file kept as a backup
 - Frameless rounded window with frosted glass (Windows acrylic) in dark and light
+- MUSE-style typography: bundled Inter (open substitute for Meta Optimistic) with Optimistic used
+  when installed, plus
 - MyFinder-inspired neutral UI: flat iOS-like surfaces, blue accent, semantic status colours and
   a master-detail Profiles page with compact rows plus a structured detail panel
 - New blue-violet glass app icon across the taskbar and tray, with themed, readable tray menus
@@ -101,7 +103,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # run
-pytest                         # 246 tests
+pytest                         # 247 tests
 ruff check src tests           # lint
 ```
 
@@ -189,6 +191,7 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
 - 可选 TUN 模式（mixed/system/gVisor 三种栈），自动请求管理员权限并支持在线安装 wintun
 - 订阅自动更新（1–48 小时可调），更新前保留上一份配置
 - 无边框圆角窗口 + 磨砂玻璃（Windows 亚克力），深浅双主题
+- MUSE 风格字体：内置 Inter（Meta Optimistic 的开源替代），系统装有 Optimistic 时优先使用；
 - 参考 MyFinder 的扁平 iOS 风格：中性黑白灰表面、蓝色主操作、语义状态色，以及
   “配置列表 + 详情面板”的主从式配置页
 - 全新蓝紫玻璃应用图标（任务栏 / 托盘），托盘右键菜单在深浅主题下均清晰可读
@@ -227,7 +230,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # 运行
-pytest                         # 246 个测试
+pytest                         # 247 个测试
 ruff check src tests           # 代码检查
 ```
 

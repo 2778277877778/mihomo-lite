@@ -28,6 +28,7 @@ from mihomo_lite.system import elevation
 from mihomo_lite.system.paths import app_paths
 from mihomo_lite.system.shutdown import run_shutdown
 from mihomo_lite.system.single_instance import SingleInstance
+from mihomo_lite.ui.fonts import load_app_fonts
 from mihomo_lite.ui.icon import app_icon
 from mihomo_lite.ui.main_window import MainWindow
 from mihomo_lite.ui.tray import TrayController
@@ -68,8 +69,9 @@ class MihomoLiteApp:
         self.qt.setApplicationVersion(__version__)
         self.qt.setWindowIcon(app_icon())
         self.qt.setQuitOnLastWindowClosed(False)
+        load_app_fonts()
         font = QFont()
-        font.setFamilies(["Segoe UI Variable Text", "Segoe UI", "Inter", "Arial"])
+        font.setFamilies(["Optimistic", "Inter", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI"])
         font.setPointSizeF(10.0)
         self.qt.setFont(font)
         install_wheel_guard(self.qt)

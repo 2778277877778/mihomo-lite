@@ -9,7 +9,7 @@ QListWidget#Nav:focus { border: none; }
 QWidget {
     background: transparent;
     color: #ffffff;
-    font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    font-family: "Optimistic", "Inter", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
     font-size: 13px;
 }
 
@@ -301,7 +301,7 @@ QFrame#HeroCard {
     border-radius: 16px;
 }
 QLabel#PageTitle {
-    font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+    font-family: "Optimistic", "Inter", "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
     font-size: 24px;
     font-weight: 700;
     letter-spacing: -0.2px;
@@ -309,7 +309,7 @@ QLabel#PageTitle {
 }
 QLabel#PageSubtitle { font-size: 13px; color: #8e8e93; }
 QLabel#Metric {
-    font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+    font-family: "Optimistic", "Inter", "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
     font-size: 24px;
     font-weight: 700;
     letter-spacing: -0.2px;
