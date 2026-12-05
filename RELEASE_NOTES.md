@@ -1,4 +1,4 @@
-# Mihomo Lite v0.6.4
+# Mihomo Lite v0.7.0
 
 Optional accelerated downloads, with both features off by default.
 
@@ -6,6 +6,11 @@ Optional accelerated downloads, with both features off by default.
 
 ### What changed
 
+- **MyFinder-inspired visual refresh.** The app now uses flat iOS-like surfaces, a restrained
+  blue accent and semantic green/amber/red status colours, with the aurora gradients removed.
+  The Profiles page is rebuilt as a master-detail view: compact profile rows with icons and
+  active/selected states on the left, and stats, source, notes, rule check and actions on the
+  right.
 - **New app icon and tray identity.** A new blue-violet glass squircle icon replaces the old mark,
   with a multi-size ICO used by the taskbar, window and packaged executable. The process now sets
   a Windows AppUserModelID so source runs are no longer grouped under the generic Python icon,
@@ -72,13 +77,16 @@ Optional accelerated downloads, with both features off by default.
 - Listener syntax was checked against the bundled core (Mihomo v1.19.33) and a real core was
   started to confirm `name/type: mixed/listen: 127.0.0.1/port/proxy` binds correctly.
 
-Download `MihomoLite-Setup-0.6.4-x64.exe` or `MihomoLite-0.6.4-portable-x64.zip`.
+Download `MihomoLite-Setup-0.7.0-x64.exe` or `MihomoLite-0.7.0-portable-x64.zip`.
 Windows 10/11 x64; the installer is not code-signed yet.
 
 ## 中文
 
 ### 本次更新
 
+- **参考 MyFinder 的视觉改版。** 采用扁平 iOS 风格表面、克制的蓝色主操作和绿/黄/红语义状态色，
+  移除彩色极光渐变。配置页重做为主从布局：左侧为带图标与选中状态的紧凑配置行，右侧为统计、
+  来源、提示、规则检查与操作按钮。
 - **新图标与任务栏身份。** 全新的蓝紫玻璃圆角图标替换旧图标，提供多尺寸 ICO 供任务栏、窗口和
   安装包使用。程序设置了 Windows AppUserModelID，源码运行时也不会再归到 Python 默认图标；托盘
   右键菜单补齐深浅主题样式，不再全黑。
@@ -128,5 +136,5 @@ Windows 10/11 x64; the installer is not code-signed yet.
 - listeners 写法已对照内置内核（Mihomo v1.19.33）的官方文档与源码，并用真实内核启动验证
   `name/type: mixed/listen: 127.0.0.1/port/proxy` 能正常绑定。
 
-下载 `MihomoLite-Setup-0.6.4-x64.exe` 或 `MihomoLite-0.6.4-portable-x64.zip`。
+下载 `MihomoLite-Setup-0.7.0-x64.exe` 或 `MihomoLite-0.7.0-portable-x64.zip`。
 支持 Windows 10/11 x64，安装包暂未签名。

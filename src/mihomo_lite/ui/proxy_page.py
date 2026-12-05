@@ -265,12 +265,12 @@ class ProxyPage(QWidget):
         if delay is None:
             return None
         if delay <= 0:
-            return "#ff8080"
+            return "#ff3b30"
         if delay <= 120:
-            return "#5fe3a1"
+            return "#34c759"
         if delay <= 300:
-            return "#f5c26b"
-        return "#ff9b7a"
+            return "#ffcc00"
+        return "#ff9f0a"
 
     def _filter_nodes(self, text: str) -> None:
         needle = text.strip().lower()

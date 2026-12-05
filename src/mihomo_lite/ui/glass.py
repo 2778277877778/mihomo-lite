@@ -131,19 +131,9 @@ class AuroraBackdrop:
             self.invalidate()
 
     def _blobs(self) -> list[tuple[float, float, float, QColor]]:
-        if self.theme == "dark":
-            return [
-                (0.16, 0.02, 0.62, QColor(109, 93, 252, 52)),
-                (0.90, 0.16, 0.54, QColor(53, 208, 255, 34)),
-                (0.74, 0.95, 0.66, QColor(255, 95, 162, 26)),
-                (0.06, 0.90, 0.48, QColor(70, 224, 160, 20)),
-            ]
-        return [
-            (0.14, 0.00, 0.66, QColor(120, 152, 255, 78)),
-            (0.94, 0.18, 0.56, QColor(120, 220, 255, 58)),
-            (0.76, 0.98, 0.66, QColor(255, 158, 206, 50)),
-            (0.06, 0.88, 0.50, QColor(126, 238, 198, 42)),
-        ]
+        # MyFinder-inspired direction: flat, opaque iOS-like surfaces. No
+        # colour fields compete with the blue accent and ring colours.
+        return []
 
     def paint(self, painter: QPainter, rect: QRectF) -> None:
         size = rect.size().toSize()
@@ -162,13 +152,12 @@ class AuroraBackdrop:
     def _paint_fields(self, painter: QPainter, rect: QRectF) -> None:
         if self.theme == "dark":
             base = QLinearGradient(rect.topLeft(), rect.bottomRight())
-            base.setColorAt(0.0, QColor(14, 18, 30, 250 if self.flat else 168))
-            base.setColorAt(0.55, QColor(10, 13, 22, 252 if self.flat else 190))
-            base.setColorAt(1.0, QColor(9, 11, 19, 253 if self.flat else 205))
+            base.setColorAt(0.0, QColor(28, 28, 30, 247))
+            base.setColorAt(1.0, QColor(28, 28, 30, 250))
         else:
             base = QLinearGradient(rect.topLeft(), rect.bottomRight())
-            base.setColorAt(0.0, QColor(248, 250, 255, 252 if self.flat else 185))
-            base.setColorAt(1.0, QColor(233, 238, 249, 254 if self.flat else 215))
+            base.setColorAt(0.0, QColor(242, 242, 247, 247))
+            base.setColorAt(1.0, QColor(242, 242, 247, 250))
         painter.fillRect(rect, base)
 
         for cx, cy, spread, color in self._blobs():

@@ -27,6 +27,7 @@ from mihomo_lite.i18n import tr
 from mihomo_lite.models.app_state import ConnectionState
 from mihomo_lite.models.profile import Profile, ProfileKind
 from mihomo_lite.ui.widgets.smooth_scroll import enable_smooth_scroll
+from mihomo_lite.ui.widgets.status import KeyValueRow
 from mihomo_lite.utils.logger import redact_url
 
 
@@ -51,49 +52,52 @@ class ProfileCard(QFrame):
         self.setProperty("active", "true" if active else "false")
         self.setProperty("selected", "true" if selected else "false")
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
-        layout.setSpacing(6)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(11)
 
-        top = QHBoxLayout()
-        top.setSpacing(8)
+        icon = QLabel("S" if profile.kind is ProfileKind.SUBSCRIPTION else "L")
+        icon.setObjectName("ProfileIcon")
+        icon.setProperty("kind", profile.kind.value)
+        icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        icon.setFixedSize(38, 38)
+        layout.addWidget(icon, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        text = QVBoxLayout()
+        text.setSpacing(2)
+        name_row = QHBoxLayout()
+        name_row.setSpacing(6)
         name = QLabel(profile.name)
         name.setObjectName("ProfileName")
-        name.setWordWrap(True)
-        top.addWidget(name, 1)
-        kind = QLabel(tr(profile.kind.label))
-        kind.setObjectName("ProfileBadge")
-        top.addWidget(kind, 0, Qt.AlignmentFlag.AlignTop)
-        if active:
-            badge = QLabel(tr("Active"))
-            badge.setObjectName("ProfileBadgeActive")
-            top.addWidget(badge, 0, Qt.AlignmentFlag.AlignTop)
-        layout.addLayout(top)
-
-        meta = QLabel(
-            f"{profile.proxy_count} {tr('nodes')} · "
-            f"{profile.group_count} {tr('groups')} · "
-            f"{profile.rule_count} {tr('rules')} · "
-            f"{profile.size / 1024:.1f} KB"
-        )
-        meta.setObjectName("ProfileMeta")
-        layout.addWidget(meta)
-
-        source = tr("Updated") + " " + _when(profile.updated_at)
-        if profile.url:
-            link = redact_url(profile.url)
-            if len(link) > 72:
-                link = link[:69] + "…"
-            source += " · " + tr("Source") + ": " + link
-        source_label = QLabel(source)
-        source_label.setObjectName("ProfileMeta")
-        layout.addWidget(source_label)
-
+        name.setWordWrap(False)
+        name_row.addWidget(name, 1)
         if profile.note:
             warning = QLabel("⚠")
             warning.setObjectName("ProfileWarning")
             warning.setToolTip(profile.note)
-            top.addWidget(warning, 0, Qt.AlignmentFlag.AlignTop)
+            name_row.addWidget(warning, 0, Qt.AlignmentFlag.AlignTop)
+        text.addLayout(name_row)
+
+        meta = QLabel(
+            f"{profile.proxy_count} {tr('nodes')} · "
+            f"{profile.group_count} {tr('groups')} · "
+            f"{profile.rule_count} {tr('rules')}"
+        )
+        meta.setObjectName("ProfileMeta")
+        text.addWidget(meta)
+        layout.addLayout(text, 1)
+
+        right = QVBoxLayout()
+        right.setSpacing(3)
+        right.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        if active:
+            badge = QLabel(tr("Active"))
+            badge.setObjectName("ProfileBadgeActive")
+            right.addWidget(badge, 0, Qt.AlignmentFlag.AlignRight)
+        chevron = QLabel("›")
+        chevron.setObjectName("ProfileChevron")
+        right.addWidget(chevron, 0, Qt.AlignmentFlag.AlignRight)
+        layout.addLayout(right, 0)
 
         # Let clicks reach the card itself rather than being swallowed by labels.
         for child in self.findChildren(QLabel):
@@ -172,29 +176,59 @@ class ProfilePage(QWidget):
         header.addLayout(actions)
         root.addLayout(header)
 
+        split = QHBoxLayout()
+        split.setSpacing(14)
+
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
+        self._scroll.setFixedWidth(342)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         enable_smooth_scroll(self._scroll)
         self._cards_host = QWidget()
         self._cards_layout = QVBoxLayout(self._cards_host)
         self._cards_layout.setContentsMargins(0, 0, 6, 0)
-        self._cards_layout.setSpacing(10)
+        self._cards_layout.setSpacing(8)
         self._scroll.setWidget(self._cards_host)
-        root.addWidget(self._scroll, 1)
+        split.addWidget(self._scroll)
 
+        detail_column = QVBoxLayout()
+        detail_column.setSpacing(12)
         details = QFrame()
         details.setObjectName("Card")
         details_layout = QVBoxLayout(details)
-        details_layout.setContentsMargins(16, 12, 16, 12)
-        details_layout.setSpacing(6)
+        details_layout.setContentsMargins(18, 16, 18, 16)
+        details_layout.setSpacing(8)
         details_title = QLabel("Profile details")
         details_title.setObjectName("MetricLabel")
         details_layout.addWidget(details_title)
-        self._details = QLabel("No profile selected.")
-        self._details.setObjectName("Hint")
-        self._details.setWordWrap(True)
-        details_layout.addWidget(self._details)
+        self._detail_name = QLabel("—")
+        self._detail_name.setObjectName("ProfileDetailName")
+        self._detail_name.setWordWrap(True)
+        details_layout.addWidget(self._detail_name)
+        self._detail_kind = QLabel("")
+        self._detail_kind.setObjectName("ProfileDetailKind")
+        details_layout.addWidget(self._detail_kind)
+
+        stats = QHBoxLayout()
+        stats.setSpacing(8)
+        self._stat_nodes, self._value_nodes = self._stat_tile(tr("nodes"))
+        self._stat_groups, self._value_groups = self._stat_tile(tr("groups"))
+        self._stat_rules, self._value_rules = self._stat_tile(tr("rules"))
+        stats.addWidget(self._stat_nodes)
+        stats.addWidget(self._stat_groups)
+        stats.addWidget(self._stat_rules)
+        details_layout.addLayout(stats)
+
+        self._detail_source = KeyValueRow(tr("Source"))
+        self._detail_updated = KeyValueRow(tr("Updated"))
+        self._detail_size = KeyValueRow(tr("Size"))
+        details_layout.addWidget(self._detail_source)
+        details_layout.addWidget(self._detail_updated)
+        details_layout.addWidget(self._detail_size)
+
+        self._detail_note = KeyValueRow(tr("Notes"))
+        details_layout.addWidget(self._detail_note)
+
         rule_title = QLabel("Rule check")
         rule_title.setObjectName("MetricLabel")
         details_layout.addWidget(rule_title)
@@ -202,7 +236,13 @@ class ProfilePage(QWidget):
         self._rule_hint.setObjectName("Hint")
         self._rule_hint.setWordWrap(True)
         details_layout.addWidget(self._rule_hint)
-        root.addWidget(details)
+
+        self._details = QLabel("")
+        self._details.setObjectName("Hint")
+        self._details.setWordWrap(True)
+        details_layout.addWidget(self._details)
+        details_layout.addStretch(1)
+        detail_column.addWidget(details, 1)
 
         actions = QHBoxLayout()
         self._activate_button = QPushButton("Use this profile")
@@ -217,7 +257,26 @@ class ProfilePage(QWidget):
         actions.addWidget(self._refresh_button)
         actions.addStretch(1)
         actions.addWidget(self._delete_button)
-        root.addLayout(actions)
+        detail_column.addLayout(actions)
+
+        split.addLayout(detail_column, 1)
+        root.addLayout(split, 1)
+
+    @staticmethod
+    def _stat_tile(title: str) -> tuple[QFrame, QLabel]:
+        tile = QFrame()
+        tile.setObjectName("StatTile")
+        tile.setFixedHeight(56)
+        layout = QVBoxLayout(tile)
+        layout.setContentsMargins(10, 8, 10, 8)
+        layout.setSpacing(1)
+        label = QLabel(title.upper())
+        label.setObjectName("MetricLabel")
+        value = QLabel("-")
+        value.setObjectName("StatValue")
+        layout.addWidget(label)
+        layout.addWidget(value)
+        return tile, value
 
     # -- data --------------------------------------------------------------
     def _reload(self) -> None:
@@ -279,6 +338,19 @@ class ProfilePage(QWidget):
         profile = self._selected_profile()
         if profile is None:
             self._rule_generation += 1
+            self._detail_name.setText("—")
+            self._detail_kind.setText("")
+            for label, value in (
+                (self._value_nodes, "-"),
+                (self._value_groups, "-"),
+                (self._value_rules, "-"),
+            ):
+                label.setText(value)
+            self._detail_source.set_value("-")
+            self._detail_updated.set_value("-")
+            self._detail_size.set_value("-")
+            self._detail_note.set_value("-")
+            self._detail_note.setVisible(False)
             self._details.setText(tr("No profile selected."))
             self._rule_hint.setText("")
             self._activate_button.setEnabled(False)
@@ -286,22 +358,26 @@ class ProfilePage(QWidget):
             self._delete_button.setEnabled(False)
             return
         active = profile.id == self._services.profiles.active_id
-        lines = [
-            f"<b>{profile.name}</b> · {tr(profile.kind.label)}"
-            + (f" · <b>{tr('Active')}</b>" if active else ""),
-            f"{self._count(profile.proxy_count, 'proxy', 'proxies')} · "
-            f"{self._count(profile.group_count, 'group', 'groups')} · "
-            f"{self._count(profile.rule_count, 'rule', 'rules')} · "
-            f"{profile.size / 1024:.1f} KB · {tr('Updated')} {_when(profile.updated_at)}",
-        ]
-        if profile.url:
-            lines.append(f"{tr('Source')}: {redact_url(profile.url)}")
-        if profile.note:
-            note = profile.note
-            if len(note) > 180:
-                note = note[:177] + "…"
-            lines.append(f"{tr('Notes')}: {note}")
-        self._details.setText("<br>".join(lines))
+        self._detail_name.setText(profile.name)
+        kind_text = tr(profile.kind.label) + (f" · {tr('Active')}" if active else "")
+        self._detail_kind.setText(kind_text)
+        self._value_nodes.setText(str(profile.proxy_count))
+        self._value_groups.setText(str(profile.group_count))
+        self._value_rules.setText(str(profile.rule_count))
+        source = redact_url(profile.url) if profile.url else tr("Local file")
+        if len(source) > 56:
+            source = source[:53] + "…"
+        self._detail_source.set_value(source)
+        self._detail_source.setToolTip(source)
+        self._detail_updated.set_value(_when(profile.updated_at))
+        self._detail_size.set_value(f"{profile.size / 1024:.1f} KB")
+        note = profile.note
+        if len(note) > 90:
+            note = note[:87] + "…"
+        self._detail_note.set_value(note or "-")
+        self._detail_note.setToolTip(profile.note)
+        self._detail_note.setVisible(bool(profile.note))
+        self._details.setText("")
         self._refresh_rule_hint(profile)
         self._activate_button.setEnabled(not active)
         self._refresh_button.setEnabled(profile.kind is ProfileKind.SUBSCRIPTION)

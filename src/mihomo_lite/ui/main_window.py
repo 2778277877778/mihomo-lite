@@ -304,7 +304,7 @@ class MainWindow(QMainWindow):
         self._shell.update()
         glass.set_window_attributes(self, dark=theme == "dark")
         blurred = glass.enable_acrylic(
-            self, tint=0x99160E0A if theme == "dark" else 0x99F4F6FA
+            self, tint=0xE61E1C1C if theme == "dark" else 0xE6F7F2F2
         )
         # Off-screen renders and systems with transparency switched off keep a
         # readable, nearly opaque base instead of an unblurred desktop.

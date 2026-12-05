@@ -61,6 +61,8 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
 - Optional TUN mode (mixed/system/gVisor stacks) with automatic elevation and wintun setup
 - Automatic subscription updates every 1-48 hours, with the previous file kept as a backup
 - Frameless rounded window with frosted glass (Windows acrylic) in dark and light
+- MyFinder-inspired neutral UI: flat iOS-like surfaces, blue accent, semantic status colours and
+  a master-detail Profiles page with compact rows plus a structured detail panel
 - New blue-violet glass app icon across the taskbar and tray, with themed, readable tray menus
 - Refined visual system: larger type scale, gradient cards and primary buttons, colour-coded
   latency, thin scrollbars, 150 ms page fade and a tidier profiles header
@@ -187,6 +189,8 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
 - 可选 TUN 模式（mixed/system/gVisor 三种栈），自动请求管理员权限并支持在线安装 wintun
 - 订阅自动更新（1–48 小时可调），更新前保留上一份配置
 - 无边框圆角窗口 + 磨砂玻璃（Windows 亚克力），深浅双主题
+- 参考 MyFinder 的扁平 iOS 风格：中性黑白灰表面、蓝色主操作、语义状态色，以及
+  “配置列表 + 详情面板”的主从式配置页
 - 全新蓝紫玻璃应用图标（任务栏 / 托盘），托盘右键菜单在深浅主题下均清晰可读
 - 视觉体系升级：更大字号层级、渐变卡片与主按钮、延迟颜色分级、细滚动条、150ms 页面淡入
 - 托盘常驻、开机自启、单实例保护、启动即连接

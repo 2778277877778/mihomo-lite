@@ -62,8 +62,8 @@ class ToggleSwitch(QAbstractButton):
             border = QColor(255, 255, 255, 20)
         elif self.isChecked():
             gradient = QLinearGradient(track.topLeft(), track.bottomRight())
-            gradient.setColorAt(0.0, QColor("#6f9bff"))
-            gradient.setColorAt(1.0, QColor("#9377ff"))
+            gradient.setColorAt(0.0, QColor("#0a84ff"))
+            gradient.setColorAt(1.0, QColor("#409cff"))
             track_fill = gradient
             knob = QColor("#ffffff")
             border = QColor(255, 255, 255, 90)
