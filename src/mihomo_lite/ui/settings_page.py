@@ -367,8 +367,44 @@ class SettingsPage(QWidget):
         self._download_threads.setCurrentIndex(max(0, index))
         self._update_selected_nodes()
         self._sync_download_controls()
-        self._update_core_hint()
-        self._update_wintun_hint()
+        self._refresh_core_status_async()
+
+    def _refresh_core_status_async(self) -> None:
+        """Inspect the core and wintun without blocking the Settings page."""
+        self._remove_button.setEnabled(
+            self._services.core.downloaded_path().exists()
+        )
+        self._core_hint.setText(tr("Checking the core…"))
+        self._wintun_hint.setText(tr("Checking wintun…"))
+        runner = getattr(self._services, "runner", None)
+        if runner is None or not hasattr(runner, "submit"):
+            self._update_core_hint()
+            self._update_wintun_hint()
+            return
+
+        def work():
+            info = self._services.core.ensure()
+            return info, wintun.locate(info.path)
+
+        def done(result: object) -> None:
+            info, found = result  # type: ignore[misc]
+            self._core_hint.setText(
+                f"Core: {getattr(info, 'version', '')} "
+                f"({getattr(info, 'source', '')}) at {getattr(info, 'path', '')}"
+            )
+            if found is None:
+                self._wintun_hint.setText(tr("wintun.dll not installed (required for TUN)"))
+                self._wintun_button.setEnabled(True)
+            else:
+                self._wintun_hint.setText(f"wintun.dll ready in {found.parent}")
+                self._wintun_button.setEnabled(False)
+
+        def failed(message: str) -> None:
+            self._core_hint.setText(f"Core: not ready - {message}")
+            self._wintun_hint.setText("wintun.dll: core not ready")
+            self._wintun_button.setEnabled(False)
+
+        runner.submit(work, on_success=done, on_error=failed)
 
     def _update_core_hint(self) -> None:
         downloaded = self._services.core.downloaded_path().exists()

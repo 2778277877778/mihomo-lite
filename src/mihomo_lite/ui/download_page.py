@@ -94,6 +94,8 @@ class DownloadPage(QWidget):
         self._services = services
         self._syncing = False
         self._writing = False
+        self._tree_generation = 0
+        self._tree_loading = False
         self._node_rows: dict[str, int] = {}
         self._build()
         self._wire()
@@ -313,8 +315,10 @@ class DownloadPage(QWidget):
                     tr("Multi-node is enabled. Select the nodes that may carry segments below.")
                 )
                 if rebuild:
-                    self._populate_tree(settings.download_nodes)
+                    self._populate_tree_async(settings.download_nodes)
             else:
+                self._tree_generation += 1
+                self._tree_loading = False
                 self._tree.clear()
                 if multithreaded:
                     self._node_hint.setText(
@@ -353,17 +357,58 @@ class DownloadPage(QWidget):
             self._writing = False
 
     # -- node selection ----------------------------------------------------
-    def _populate_tree(self, selected: list[str]) -> None:
+    def _populate_tree_async(self, selected: list[str]) -> None:
+        self._tree_generation += 1
+        token = self._tree_generation
+        self._tree_loading = True
         self._tree.clear()
+        loading = QTreeWidgetItem([tr("Loading nodes…")])
+        loading.setFlags(Qt.ItemFlag.NoItemFlags)
+        self._tree.addTopLevelItem(loading)
+
         catalog = getattr(self._services, "catalog", None)
+        runner = getattr(self._services, "runner", None)
         if catalog is None:
+            self._fill_tree([], selected, token)
             return
+        if runner is None or not hasattr(runner, "submit"):
+            self._fill_tree(self._load_nodes(catalog), selected, token)
+            return
+        runner.submit(
+            self._load_nodes,
+            args=(catalog,),
+            on_success=lambda nodes: self._fill_tree(nodes, selected, token),
+            on_error=lambda message: self._fill_tree_failed(message, token),
+        )
+
+    @staticmethod
+    def _load_nodes(catalog: object) -> list[Any]:
         try:
-            nodes = list(catalog.nodes())
+            return list(catalog.nodes())
         except Exception as exc:  # noqa: BLE001 - a broken profile must not break the page
             log.warning("could not list download nodes: %s", exc)
-            return
+            return []
 
+    def _fill_tree_failed(self, message: str, token: int) -> None:
+        if token != self._tree_generation:
+            return
+        self._tree_loading = False
+        self._tree.clear()
+        self._node_hint.setText(tr("Could not load nodes: {error}").format(error=message))
+
+    def _fill_tree(self, nodes: list[Any], selected: list[str], token: int) -> None:
+        if token != self._tree_generation:
+            return
+        self._tree_loading = False
+        self._syncing = True
+        try:
+            self._tree.clear()
+            self._build_tree_items(nodes, selected)
+        finally:
+            self._syncing = False
+        self._update_reconnect_hint()
+
+    def _build_tree_items(self, nodes: list[Any], selected: list[str]) -> None:
         selected_keys = set(selected)
         groups: dict[str, list[Any]] = {}
         for node in nodes:
@@ -495,6 +540,9 @@ class DownloadPage(QWidget):
         self._update_reconnect_hint()
 
     def _update_reconnect_hint(self) -> None:
+        if self._tree_loading:
+            self._reconnect_hint.setVisible(False)
+            return
         settings = self._services.settings.current
         multi_node = bool(settings.download_multithreaded and settings.download_multi_node)
         if not multi_node:

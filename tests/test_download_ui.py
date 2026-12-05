@@ -258,6 +258,20 @@ def test_checking_a_node_writes_the_selection_back(qtbot):
     assert settings.updates[-1]["download_nodes"] == []
 
 
+def test_multi_node_tree_can_load_in_the_background(qtbot):
+    settings = FakeSettingsStore(download_multithreaded=True, download_multi_node=True)
+    services = download_services(settings=settings, nodes=two_node_catalog())
+
+    class ImmediateRunner:
+        def submit(self, fn, *, on_success=None, on_error=None, **kwargs):
+            on_success(fn(*kwargs.get("args", ())))
+
+    services.runner = ImmediateRunner()
+    page = make_page(qtbot, services)
+    assert page._tree.topLevelItemCount() == 2
+    assert page._tree.topLevelItem(0).childCount() == 2
+
+
 def test_clicking_a_node_checkbox_selects_it(qtbot):
     settings = FakeSettingsStore(download_multithreaded=True, download_multi_node=True)
     page = make_page(qtbot, download_services(settings=settings, nodes=two_node_catalog()))
@@ -524,7 +538,11 @@ def test_core_verification_shows_a_clear_success_prompt(
 
     class ImmediateRunner:
         def submit(self, fn, *, on_success=None, on_error=None, **kwargs):
-            on_success(SimpleNamespace(version="v1.19.33", path=tmp_path / "mihomo.exe"))
+            info = SimpleNamespace(version="v1.19.33", path=tmp_path / "mihomo.exe")
+            if getattr(fn, "__name__", "") == "work":
+                on_success((info, None))
+            else:
+                on_success(info)
 
     services = settings_services(tmp_path)
     services.runner = ImmediateRunner()

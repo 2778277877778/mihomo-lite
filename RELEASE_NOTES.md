@@ -1,4 +1,4 @@
-# Mihomo Lite v0.6.2
+# Mihomo Lite v0.6.3
 
 Optional accelerated downloads, with both features off by default.
 
@@ -6,6 +6,10 @@ Optional accelerated downloads, with both features off by default.
 
 ### What changed
 
+- **More responsive first page opens.** The Downloads page now scans the cross-profile node
+  catalogue in the background (showing a loading state), and the Settings page inspects the
+  core and wintun in one background task instead of blocking on `mihomo.exe -v`. The node
+  catalogue is also locked for safe concurrent use by the connect path.
 - **Performance and responsiveness.** Profile rule checks now run in the background and are
   cached per profile update, so switching profiles no longer blocks the window. Batch node
   latency results coalesce list repaints instead of rebuilding the node list for every result.
@@ -59,18 +63,21 @@ Optional accelerated downloads, with both features off by default.
 
 ### Verify
 
-- All existing tests plus the new download tests pass: `pytest` (242 tests).
+- All existing tests plus the new download tests pass: `pytest` (243 tests).
 - `ruff check src tests` is clean.
 - Listener syntax was checked against the bundled core (Mihomo v1.19.33) and a real core was
   started to confirm `name/type: mixed/listen: 127.0.0.1/port/proxy` binds correctly.
 
-Download `MihomoLite-Setup-0.6.2-x64.exe` or `MihomoLite-0.6.2-portable-x64.zip`.
+Download `MihomoLite-Setup-0.6.3-x64.exe` or `MihomoLite-0.6.3-portable-x64.zip`.
 Windows 10/11 x64; the installer is not code-signed yet.
 
 ## 中文
 
 ### 本次更新
 
+- **首次打开页面更流畅。** Downloads 页改为后台扫描跨配置节点目录（显示加载状态），Settings 页
+  用一次后台任务检查内核与 wintun，不再阻塞执行 `mihomo.exe -v`；节点目录增加线程锁，避免与
+  连接生成 listeners 并发访问时冲突。
 - **性能与响应速度优化。** 配置页的规则检查改为后台执行并按配置更新缓存，切换配置不再卡住窗口；
   全部节点测延迟时合并列表刷新，不再每个结果都重建节点列表；多线程下载按节点复用 HTTP 连接，
   不再为每个分段重新建连。
@@ -109,10 +116,10 @@ Windows 10/11 x64; the installer is not code-signed yet.
 
 ### 验证
 
-- 原有测试与新增下载测试全部通过：`pytest`（242 个测试）。
+- 原有测试与新增下载测试全部通过：`pytest`（243 个测试）。
 - `ruff check src tests` 无报错。
 - listeners 写法已对照内置内核（Mihomo v1.19.33）的官方文档与源码，并用真实内核启动验证
   `name/type: mixed/listen: 127.0.0.1/port/proxy` 能正常绑定。
 
-下载 `MihomoLite-Setup-0.6.2-x64.exe` 或 `MihomoLite-0.6.2-portable-x64.zip`。
+下载 `MihomoLite-Setup-0.6.3-x64.exe` 或 `MihomoLite-0.6.3-portable-x64.zip`。
 支持 Windows 10/11 x64，安装包暂未签名。

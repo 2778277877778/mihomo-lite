@@ -48,6 +48,8 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
   minimising to the tray
 - Smoother batch latency testing (coalesced list repaints) and multi-threaded downloads that
   reuse one HTTP connection per node instead of reconnecting for every segment
+- First page opens stay responsive: the Downloads node catalogue and the Settings core/wintun
+  checks load in the background
 - Dashboard shows the current node, latency and jitter, session usage, LAN IP,
   a live public-IP monitor and a Rule/Global/Direct outbound switch
 - Latency fluctuation chart (last 60 samples, average and jitter)
@@ -96,7 +98,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # run
-pytest                         # 242 tests
+pytest                         # 243 tests
 ruff check src tests           # lint
 ```
 
@@ -174,6 +176,7 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
 - 配置页使用玻璃卡片展示多个订阅（当前使用/已选中标识、紧凑详情），规则检查在后台执行
   并按配置更新缓存，最小化到托盘时给出提示
 - 全部节点测延迟时列表刷新合批，多线程下载按节点复用 HTTP 连接，减少不必要的重建与握手
+- Downloads 页节点目录、Settings 页内核/wintun 检查改为后台加载，首次打开页面不卡 UI
 - 首页显示当前节点、延迟与波动、本次用量、内网 IP、公网 IP 动态监测，以及 Rule/Global/Direct 出站切换
 - 延迟波动图（最近 60 个采样、均值与抖动）
 - 流量页：实时速度、本次与今日总量、最近 2 分钟滚动曲线
@@ -218,7 +221,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # 运行
-pytest                         # 242 个测试
+pytest                         # 243 个测试
 ruff check src tests           # 代码检查
 ```
 

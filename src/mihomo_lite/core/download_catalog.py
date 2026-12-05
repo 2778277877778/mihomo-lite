@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import threading
 from dataclasses import dataclass
 from typing import Any
 
@@ -38,10 +39,12 @@ class DownloadCatalog:
         self._profiles = profiles
         self._nodes: list[CatalogNode] = []
         self._fingerprint: tuple[tuple[str, float], ...] = ()
+        self._lock = threading.Lock()
 
     def invalidate(self) -> None:
-        self._nodes = []
-        self._fingerprint = ()
+        with self._lock:
+            self._nodes = []
+            self._fingerprint = ()
 
     def _current_fingerprint(self) -> tuple[tuple[str, float], ...]:
         return tuple(
@@ -50,10 +53,13 @@ class DownloadCatalog:
         )
 
     def nodes(self, *, force: bool = False) -> list[CatalogNode]:
-        fingerprint = self._current_fingerprint()
-        if not force and self._nodes and fingerprint == self._fingerprint:
-            return list(self._nodes)
+        with self._lock:
+            fingerprint = self._current_fingerprint()
+            if not force and self._nodes and fingerprint == self._fingerprint:
+                return list(self._nodes)
+            return self._scan(fingerprint)
 
+    def _scan(self, fingerprint: tuple[tuple[str, float], ...]) -> list[CatalogNode]:
         nodes: list[CatalogNode] = []
         by_name: dict[str, list[dict[str, Any]]] = {}
         for profile in self._profiles.profiles:
@@ -116,7 +122,7 @@ class DownloadCatalog:
         nodes.sort(key=lambda item: (item.profile_name.lower(), item.name.lower()))
         self._nodes = nodes
         self._fingerprint = fingerprint
-        return list(self._nodes)
+        return list(nodes)
 
     @staticmethod
     def _freeze(proxy: dict[str, Any]) -> str:
