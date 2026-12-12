@@ -32,6 +32,37 @@ jobs:
       - name: Build onedir package
         run: python scripts/build_windows.py
 
+      - name: Create standalone core archive
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          $stage = "packaging/output/core-$version"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item dist/MihomoLite/runtime/mihomo.exe $stage
+          if (Test-Path dist/MihomoLite/runtime/wintun.dll) {
+            Copy-Item dist/MihomoLite/runtime/wintun.dll $stage
+          }
+          Copy-Item licenses/mihomo-GPL-3.0.txt $stage -ErrorAction SilentlyContinue
+          Copy-Item licenses/wintun-GPL-2.0.txt $stage -ErrorAction SilentlyContinue
+          $coreHash = (Get-FileHash "$stage/mihomo.exe" -Algorithm SHA256).Hash
+          $wintunHash = if (Test-Path "$stage/wintun.dll") {
+            (Get-FileHash "$stage/wintun.dll" -Algorithm SHA256).Hash
+          } else { "(not bundled)" }
+          @"
+          Mihomo Lite standalone core $version
+
+          Contents: mihomo.exe, optional wintun.dll, and the upstream GPL license texts.
+          To use it, copy mihomo.exe (and wintun.dll for TUN) into the app's runtime folder.
+
+          mihomo.exe SHA-256: $coreHash
+          wintun.dll SHA-256: $wintunHash
+
+          Upstream: https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.33
+          Source:   https://github.com/MetaCubeX/mihomo/tree/v1.19.33
+          "@ | Set-Content "$stage/README.txt" -Encoding utf8
+          Compress-Archive -Path "$stage/*" -DestinationPath "packaging/output/MihomoLite-Core-$version-windows-amd64.zip" -CompressionLevel Optimal -Force
+
       - name: Create portable archive
         env:
           TAG: ${{ github.ref_name }}

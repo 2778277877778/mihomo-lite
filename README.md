@@ -71,6 +71,8 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
   proxy-before-core teardown, ownership-checked system-proxy restore and bounded YAML aliases
 - MUSE-style typography: bundled Inter (open substitute for Meta Optimistic) with Optimistic used
   when installed, plus
+- Every GitHub release also attaches a standalone `MihomoLite-Core-<version>-windows-amd64.zip`
+  containing the pinned Mihomo core, wintun.dll and GPL license texts
 - MyFinder-inspired neutral UI: flat iOS-like surfaces, blue accent, semantic status colours and
   a master-detail Profiles page with compact rows plus a structured detail panel
 - New blue-violet glass app icon across the taskbar and tray, with themed, readable tray menus
@@ -205,6 +207,8 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
 - 完成 2026-12 安全/稳定性审计修复：可中断流量 WebSocket 退避、先恢复代理再停内核、
   带所有权校验的系统代理恢复、限制 YAML 别名放大；
 - MUSE 风格字体：内置 Inter（Meta Optimistic 的开源替代），系统装有 Optimistic 时优先使用；
+- 每个 GitHub Release 额外附带独立内核包 `MihomoLite-Core-<version>-windows-amd64.zip`，
+  内含 pinned Mihomo 内核、wintun.dll 与 GPL 许可证；
 - 参考 MyFinder 的扁平 iOS 风格：中性黑白灰表面、蓝色主操作、语义状态色，以及
   “配置列表 + 详情面板”的主从式配置页
 - 全新蓝紫玻璃应用图标（任务栏 / 托盘），托盘右键菜单在深浅主题下均清晰可读
