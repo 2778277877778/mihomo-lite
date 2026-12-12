@@ -19,7 +19,7 @@ def test_elided_label_keeps_full_text_in_tooltip(qtbot):
 
 
 def test_profile_stats_and_source_do_not_overlap_at_narrow_width(qtbot):
-    from tests.test_profile_ui import _page
+    from test_profile_ui import _page
 
     page, _ = _page(qtbot)
     qtbot.addWidget(page)
