@@ -257,6 +257,28 @@ class ProfileManager(QObject):
         return profile
 
     # -- lifecycle ---------------------------------------------------------
+    def rename(self, profile_id: str, name: str) -> Profile:
+        """Rename a profile without touching its imported bytes."""
+        profile = self.get(profile_id)
+        if profile is None:
+            raise ConfigError("profile not found")
+        clean = str(name).strip()
+        if not clean:
+            raise ConfigError("profile name cannot be empty")
+        if len(clean) > 80:
+            raise ConfigError("profile name is too long (max 80 characters)")
+        if any(ord(char) < 32 for char in clean):
+            raise ConfigError("profile name contains control characters")
+        if clean == profile.name:
+            return profile
+        profile.name = clean
+        self._save_index()
+        self.profiles_changed.emit()
+        if self._active_id == profile.id:
+            self.active_changed.emit(profile)
+        log.info("renamed profile %s to %s", profile.id, clean)
+        return profile
+
     def set_active(self, profile_id: str) -> None:
         if self.get(profile_id) is None:
             raise ConfigError("profile not found")

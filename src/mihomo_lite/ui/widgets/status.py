@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from mihomo_lite.models.app_state import ConnectionState
+from mihomo_lite.ui.widgets.elided import ElidedLabel
 
 
 class StatusPill(QLabel):
@@ -53,14 +54,13 @@ class KeyValueRow(QWidget):
         layout.setContentsMargins(0, 1, 0, 1)
         self._key = QLabel(key)
         self._key.setObjectName("Hint")
-        self._value = QLabel(value)
+        self._value = ElidedLabel(value)
         self._value.setObjectName("KeyValue")
         self._value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self._value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(self._key)
-        layout.addStretch(1)
-        layout.addWidget(self._value)
+        layout.addWidget(self._value, 1)
 
     def set_value(self, value: str) -> None:
-        if self._value.text() != value:
+        if self._value.full_text() != value:
             self._value.setText(value)

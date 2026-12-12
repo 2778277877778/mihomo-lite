@@ -137,3 +137,33 @@ def test_validate_active_reports_missing_selection(manager):
     ok, message = manager.validate_active()
     assert not ok
     assert "no profile" in message.lower()
+
+def test_rename_updates_index_and_keeps_the_file(manager, paths):
+    profile = manager.import_text(VALID, name="Old name")
+    original = manager.profile_path(profile.id).read_text(encoding="utf-8")
+
+    renamed = manager.rename(profile.id, "  New name  ")
+
+    assert renamed.name == "New name"
+    assert manager.profile_path(profile.id).read_text(encoding="utf-8") == original
+    reopened = ProfileManager(paths)
+    assert reopened.get(profile.id).name == "New name"
+
+
+def test_rename_rejects_empty_and_overlong_names(manager):
+    profile = manager.import_text(VALID, name="Old name")
+    with pytest.raises(ConfigError):
+        manager.rename(profile.id, "   ")
+    with pytest.raises(ConfigError):
+        manager.rename(profile.id, "x" * 81)
+    assert manager.get(profile.id).name == "Old name"
+
+
+def test_rename_emits_active_change_for_active_profile(manager):
+    profile = manager.import_text(VALID, name="Old name")
+    active: list[str] = []
+    manager.active_changed.connect(lambda item: active.append(item.name))
+
+    manager.rename(profile.id, "Active name")
+
+    assert active == ["Active name"]

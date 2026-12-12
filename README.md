@@ -61,6 +61,12 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
 - Optional TUN mode (mixed/system/gVisor stacks) with automatic elevation and wintun setup
 - Automatic subscription updates every 1-48 hours, with the previous file kept as a backup
 - Frameless rounded window with frosted glass (Windows acrylic) in dark and light
+- Custom profile names: rename any imported profile from its detail panel without touching
+  the YAML; the name is persisted in the index and kept across subscription refreshes
+- Responsive small-window layout: elided labels, an adaptive Profiles split, scrollable profile
+  details and a separate proxy status line keep text from clipping at the minimum window size
+- Accessibility pass: 14px body type, WCAG-AA secondary text contrast and visible keyboard
+  focus rings on primary, chip, danger and ghost buttons
 - Hardened connection lifecycle from the 2026-12 audit: interruptible traffic WebSocket backoff,
   proxy-before-core teardown, ownership-checked system-proxy restore and bounded YAML aliases
 - MUSE-style typography: bundled Inter (open substitute for Meta Optimistic) with Optimistic used
@@ -105,7 +111,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # run
-pytest                         # 260 tests
+pytest                         # 269 tests
 ruff check src tests           # lint
 ```
 
@@ -193,6 +199,9 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
 - 可选 TUN 模式（mixed/system/gVisor 三种栈），自动请求管理员权限并支持在线安装 wintun
 - 订阅自动更新（1–48 小时可调），更新前保留上一份配置
 - 无边框圆角窗口 + 磨砂玻璃（Windows 亚克力），深浅双主题
+- 自定义配置名称：在配置详情里直接重命名，不改动 YAML，名称持久化并会在订阅更新后保留；
+- 小窗自适应：长文本自动省略并保留完整 Tooltip，配置页左右栏自适应、详情可滚动，代理页状态独立成行，最小窗口下不再卡字；
+- 可访问性改进：正文 14px、次级文字达到 WCAG AA 对比度、主按钮/Chip/危险/幽灵按钮增加可见键盘焦点环；
 - 完成 2026-12 安全/稳定性审计修复：可中断流量 WebSocket 退避、先恢复代理再停内核、
   带所有权校验的系统代理恢复、限制 YAML 别名放大；
 - MUSE 风格字体：内置 Inter（Meta Optimistic 的开源替代），系统装有 Optimistic 时优先使用；
@@ -234,7 +243,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # 运行
-pytest                         # 260 个测试
+pytest                         # 269 个测试
 ruff check src tests           # 代码检查
 ```
 

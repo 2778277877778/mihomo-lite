@@ -10,7 +10,7 @@ QWidget {
     background: transparent;
     color: #ffffff;
     font-family: "Optimistic", "Inter", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
-    font-size: 13px;
+    font-size: 14px;
 }
 
 QMainWindow, QDialog, QMessageBox, QInputDialog {
@@ -316,7 +316,7 @@ QLabel#Metric {
     color: #ffffff;
 }
 QLabel#MetricLabel { font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: #8e8e93; }
-QLabel#KeyValue { font-size: 13px; font-weight: 500; color: #ffffff; }
+QLabel#KeyValue { font-size: 14px; font-weight: 500; color: #ffffff; }
 QLabel#Hint { color: #8e8e93; }
 QLabel#TitleText { font-size: 12px; font-weight: 700; letter-spacing: 1.6px; }
 QPushButton { border-radius: 10px; padding: 8px 14px; font-weight: 500; }
@@ -530,3 +530,9 @@ QMenu::separator {
     background: rgba(255, 255, 255, 0.10);
     margin: 5px 8px;
 }
+
+/* ---- visible keyboard focus for ID-styled buttons ------------------ */
+QPushButton#Primary:focus { border: 1px solid #ffffff; }
+QPushButton#Chip:focus { border: 1px solid #0a84ff; }
+QPushButton#Danger:focus { border: 1px solid #ff3b30; }
+QPushButton#Ghost:focus { border: 1px solid #0a84ff; }

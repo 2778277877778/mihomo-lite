@@ -10,7 +10,7 @@ QWidget {
     background: transparent;
     color: #1c1c1e;
     font-family: "Optimistic", "Inter", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
-    font-size: 13px;
+    font-size: 14px;
 }
 
 QMainWindow, QDialog, QMessageBox, QInputDialog {
@@ -24,7 +24,7 @@ QMessageBox QLabel { color: #101521; }
 QWidget#TitleBar { background: transparent; }
 QLabel#TitleDot { color: #2f6bff; font-size: 10px; }
 QLabel#TitleText {
-    color: rgba(16, 21, 33, 0.55);
+    color: #636366;
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 2px;
@@ -49,7 +49,7 @@ QFrame#Sidebar {
     border-radius: 18px;
 }
 QLabel#Brand { font-size: 16px; font-weight: 600; padding: 4px 8px 0 8px; }
-QLabel#BrandSub { color: rgba(16, 21, 33, 0.42); font-size: 10px; padding: 2px 8px 0 8px; }
+QLabel#BrandSub { color: #636366; font-size: 10px; padding: 2px 8px 0 8px; }
 
 QListWidget#Nav { background: transparent; border: none; padding: 0; }
 QListWidget#Nav::item {
@@ -87,7 +87,7 @@ QLabel#Hint { color: rgba(16, 21, 33, 0.50); font-size: 12px; }
 QLabel#Metric { font-size: 20px; font-weight: 600; }
 QLabel#MetricLabel { color: rgba(16, 21, 33, 0.45); font-size: 10px; letter-spacing: 1px; }
 QLabel#KeyValue { color: rgba(16, 21, 33, 0.82); }
-QLabel#FooterText { color: rgba(16, 21, 33, 0.50); font-size: 11px; }
+QLabel#FooterText { color: #636366; font-size: 11px; }
 
 /* ---- buttons --------------------------------------------------------- */
 QPushButton {
@@ -306,7 +306,7 @@ QLabel#PageTitle {
     letter-spacing: -0.2px;
     color: #1c1c1e;
 }
-QLabel#PageSubtitle { font-size: 13px; color: #8e8e93; }
+QLabel#PageSubtitle { font-size: 13px; color: #636366; }
 QLabel#Metric {
     font-family: "Optimistic", "Inter", "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
     font-size: 24px;
@@ -314,9 +314,9 @@ QLabel#Metric {
     letter-spacing: -0.3px;
     color: #111111;
 }
-QLabel#MetricLabel { font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: #8e8e93; }
-QLabel#KeyValue { font-size: 13px; font-weight: 500; color: #1c1c1e; }
-QLabel#Hint { color: #8e8e93; }
+QLabel#MetricLabel { font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: #636366; }
+QLabel#KeyValue { font-size: 14px; font-weight: 500; color: #1c1c1e; }
+QLabel#Hint { color: #636366; }
 QLabel#TitleText { font-size: 12px; font-weight: 700; letter-spacing: 1.6px; }
 QPushButton { border-radius: 10px; padding: 8px 14px; font-weight: 500; }
 QPushButton#Primary {
@@ -340,7 +340,7 @@ QListWidget#Nav::item {
     padding: 10px 15px;
     margin: 2px 8px;
     border-radius: 10px;
-    color: #8e8e93;
+    color: #636366;
     font-weight: 500;
 }
 QListWidget#Nav::item:hover { background: rgba(16, 21, 33, 0.05); color: #111111; }
@@ -439,7 +439,7 @@ QLabel#ProfileDetailName {
 }
 QLabel#ProfileDetailKind {
     font-size: 12px;
-    color: #8e8e93;
+    color: #636366;
 }
 QFrame#StatTile {
     background: #f2f2f7;
@@ -459,10 +459,10 @@ QLabel#ProfileIcon {
 }
 QLabel#ProfileIcon[kind="local"] {
     background: rgba(0, 0, 0, 0.05);
-    color: #8e8e93;
+    color: #636366;
 }
 QLabel#ProfileChevron {
-    color: #8e8e93;
+    color: #636366;
     font-size: 18px;
     font-weight: 600;
 }
@@ -473,7 +473,7 @@ QLabel#ProfileName {
 }
 QLabel#ProfileMeta {
     font-size: 11px;
-    color: rgba(16, 21, 33, 0.55);
+    color: #636366;
 }
 QLabel#ProfileBadge {
     background: rgba(16, 21, 33, 0.05);
@@ -529,3 +529,9 @@ QMenu::separator {
     background: rgba(16, 21, 33, 0.10);
     margin: 5px 8px;
 }
+
+/* ---- visible keyboard focus for ID-styled buttons ------------------ */
+QPushButton#Primary:focus { border: 1px solid #003a70; }
+QPushButton#Chip:focus { border: 1px solid #007aff; }
+QPushButton#Danger:focus { border: 1px solid #ff3b30; }
+QPushButton#Ghost:focus { border: 1px solid #007aff; }

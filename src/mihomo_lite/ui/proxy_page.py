@@ -23,6 +23,7 @@ from mihomo_lite.core.services import Services
 from mihomo_lite.i18n import tr
 from mihomo_lite.models.app_state import ConnectionState
 from mihomo_lite.models.proxy import ProxyGroup, ProxyNode
+from mihomo_lite.ui.widgets.elided import ElidedLabel
 from mihomo_lite.ui.widgets.smooth_scroll import enable_smooth_scroll
 
 
@@ -102,6 +103,7 @@ class ProxyPage(QWidget):
         row.setSpacing(10)
         self._filter = QLineEdit()
         self._filter.setPlaceholderText(tr("Filter nodes…"))
+        self._filter.setMinimumWidth(180)
         self._filter.textChanged.connect(self._filter_nodes)
         row.addWidget(self._filter, 1)
         self._sort_check = QCheckBox(tr("Sort by latency"))
@@ -111,10 +113,10 @@ class ProxyPage(QWidget):
         self._previous_button.clicked.connect(self._use_previous_node)
         self._previous_button.setEnabled(False)
         row.addWidget(self._previous_button)
-        self._group_hint = QLabel("")
+        self._group_hint = ElidedLabel("")
         self._group_hint.setObjectName("Hint")
-        row.addWidget(self._group_hint)
         root.addLayout(row)
+        root.addWidget(self._group_hint)
 
         self._node_list = QListWidget()
         self._node_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -122,7 +124,7 @@ class ProxyPage(QWidget):
         self._node_list.itemClicked.connect(self._apply_item)
         root.addWidget(self._node_list, 1)
 
-        self._status = QLabel("")
+        self._status = ElidedLabel("")
         self._status.setObjectName("Hint")
         root.addWidget(self._status)
 

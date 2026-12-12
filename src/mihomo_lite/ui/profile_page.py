@@ -26,6 +26,7 @@ from mihomo_lite.core.services import Services
 from mihomo_lite.i18n import tr
 from mihomo_lite.models.app_state import ConnectionState
 from mihomo_lite.models.profile import Profile, ProfileKind
+from mihomo_lite.ui.widgets.elided import ElidedLabel
 from mihomo_lite.ui.widgets.smooth_scroll import enable_smooth_scroll
 from mihomo_lite.ui.widgets.status import KeyValueRow
 from mihomo_lite.utils.logger import redact_url
@@ -67,9 +68,8 @@ class ProfileCard(QFrame):
         text.setSpacing(2)
         name_row = QHBoxLayout()
         name_row.setSpacing(6)
-        name = QLabel(profile.name)
+        name = ElidedLabel(profile.name)
         name.setObjectName("ProfileName")
-        name.setWordWrap(False)
         name_row.addWidget(name, 1)
         if profile.note:
             warning = QLabel("⚠")
@@ -78,7 +78,7 @@ class ProfileCard(QFrame):
             name_row.addWidget(warning, 0, Qt.AlignmentFlag.AlignTop)
         text.addLayout(name_row)
 
-        meta = QLabel(
+        meta = ElidedLabel(
             f"{profile.proxy_count} {tr('nodes')} · "
             f"{profile.group_count} {tr('groups')} · "
             f"{profile.rule_count} {tr('rules')}"
@@ -181,7 +181,7 @@ class ProfilePage(QWidget):
 
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
-        self._scroll.setFixedWidth(342)
+        self._scroll.setFixedWidth(300)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         enable_smooth_scroll(self._scroll)
         self._cards_host = QWidget()
@@ -195,21 +195,43 @@ class ProfilePage(QWidget):
         detail_column.setSpacing(12)
         details = QFrame()
         details.setObjectName("Card")
-        details_layout = QVBoxLayout(details)
-        details_layout.setContentsMargins(18, 16, 18, 16)
-        details_layout.setSpacing(8)
+        details_outer = QVBoxLayout(details)
+        details_outer.setContentsMargins(0, 0, 0, 0)
+        details_outer.setSpacing(0)
+        details_scroll = QScrollArea()
+        details_scroll.setWidgetResizable(True)
+        details_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        details_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        details_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        details_content = QWidget()
+        details_layout = QVBoxLayout(details_content)
+        details_layout.setContentsMargins(16, 12, 16, 12)
+        details_layout.setSpacing(6)
+        details_scroll.setWidget(details_content)
+        details_outer.addWidget(details_scroll)
         details_title = QLabel("Profile details")
         details_title.setObjectName("MetricLabel")
-        details_layout.addWidget(details_title)
-        self._detail_name = QLabel("—")
+        details_header = QHBoxLayout()
+        details_header.setSpacing(6)
+        details_header.addWidget(details_title)
+        details_header.addStretch(1)
+        self._rename_button = QPushButton(tr("Rename"))
+        self._rename_button.setObjectName("Ghost")
+        self._rename_button.setToolTip(tr("Rename this profile"))
+        self._rename_button.clicked.connect(self._rename)
+        details_header.addWidget(self._rename_button)
+        details_layout.addLayout(details_header)
+        self._detail_name = ElidedLabel("—")
         self._detail_name.setObjectName("ProfileDetailName")
-        self._detail_name.setWordWrap(True)
         details_layout.addWidget(self._detail_name)
         self._detail_kind = QLabel("")
         self._detail_kind.setObjectName("ProfileDetailKind")
         details_layout.addWidget(self._detail_kind)
 
-        stats = QHBoxLayout()
+        stats_host = QWidget()
+        stats_host.setFixedHeight(56)
+        stats = QHBoxLayout(stats_host)
+        stats.setContentsMargins(0, 0, 0, 0)
         stats.setSpacing(8)
         self._stat_nodes, self._value_nodes = self._stat_tile(tr("nodes"))
         self._stat_groups, self._value_groups = self._stat_tile(tr("groups"))
@@ -217,7 +239,7 @@ class ProfilePage(QWidget):
         stats.addWidget(self._stat_nodes)
         stats.addWidget(self._stat_groups)
         stats.addWidget(self._stat_rules)
-        details_layout.addLayout(stats)
+        details_layout.addWidget(stats_host)
 
         self._detail_source = KeyValueRow(tr("Source"))
         self._detail_updated = KeyValueRow(tr("Updated"))
@@ -232,14 +254,12 @@ class ProfilePage(QWidget):
         rule_title = QLabel("Rule check")
         rule_title.setObjectName("MetricLabel")
         details_layout.addWidget(rule_title)
-        self._rule_hint = QLabel("")
+        self._rule_hint = ElidedLabel("")
         self._rule_hint.setObjectName("Hint")
-        self._rule_hint.setWordWrap(True)
         details_layout.addWidget(self._rule_hint)
 
-        self._details = QLabel("")
+        self._details = ElidedLabel("")
         self._details.setObjectName("Hint")
-        self._details.setWordWrap(True)
         details_layout.addWidget(self._details)
         details_layout.addStretch(1)
         detail_column.addWidget(details, 1)
@@ -277,6 +297,14 @@ class ProfilePage(QWidget):
         layout.addWidget(label)
         layout.addWidget(value)
         return tile, value
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        scroll = getattr(self, "_scroll", None)
+        if scroll is not None:
+            width = max(300, min(342, int(self.width() * 0.44)))
+            if scroll.width() != width:
+                scroll.setFixedWidth(width)
+        super().resizeEvent(event)
 
     # -- data --------------------------------------------------------------
     def _reload(self) -> None:
@@ -356,6 +384,7 @@ class ProfilePage(QWidget):
             self._activate_button.setEnabled(False)
             self._refresh_button.setEnabled(False)
             self._delete_button.setEnabled(False)
+            self._rename_button.setEnabled(False)
             return
         active = profile.id == self._services.profiles.active_id
         self._detail_name.setText(profile.name)
@@ -365,23 +394,17 @@ class ProfilePage(QWidget):
         self._value_groups.setText(str(profile.group_count))
         self._value_rules.setText(str(profile.rule_count))
         source = redact_url(profile.url) if profile.url else tr("Local file")
-        if len(source) > 56:
-            source = source[:53] + "…"
         self._detail_source.set_value(source)
-        self._detail_source.setToolTip(source)
         self._detail_updated.set_value(_when(profile.updated_at))
         self._detail_size.set_value(f"{profile.size / 1024:.1f} KB")
-        note = profile.note
-        if len(note) > 90:
-            note = note[:87] + "…"
-        self._detail_note.set_value(note or "-")
-        self._detail_note.setToolTip(profile.note)
+        self._detail_note.set_value(profile.note or "-")
         self._detail_note.setVisible(bool(profile.note))
         self._details.setText("")
         self._refresh_rule_hint(profile)
         self._activate_button.setEnabled(not active)
         self._refresh_button.setEnabled(profile.kind is ProfileKind.SUBSCRIPTION)
         self._delete_button.setEnabled(True)
+        self._rename_button.setEnabled(True)
 
     def _refresh_rule_hint(self, profile: Profile) -> None:
         """Show the cached rule result, or run the checker off the UI thread."""
@@ -548,6 +571,23 @@ class ProfilePage(QWidget):
     def _activate_profile(self, profile_id: str) -> None:
         self._select_profile(profile_id)
         self._activate()
+
+    def _rename(self) -> None:
+        profile = self._selected_profile()
+        if profile is None:
+            return
+        name, accepted = QInputDialog.getText(
+            self,
+            tr("Rename profile"),
+            tr("Profile name:"),
+            text=profile.name,
+        )
+        if not accepted:
+            return
+        try:
+            self._services.profiles.rename(profile.id, name)
+        except Exception as exc:  # noqa: BLE001 - show validation errors inline
+            QMessageBox.warning(self, tr("Rename profile"), str(exc))
 
     def _activate(self) -> None:
         profile = self._selected_profile()

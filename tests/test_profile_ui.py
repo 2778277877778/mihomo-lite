@@ -40,6 +40,15 @@ class FakeProfiles(QObject):
         self._active = profile_id
         self.active_changed.emit(self.get(profile_id))
 
+    def rename(self, profile_id: str, name: str) -> Profile:
+        profile = self.get(profile_id)
+        assert profile is not None
+        profile.name = name.strip()
+        self.profiles_changed.emit()
+        if profile_id == self._active:
+            self.active_changed.emit(profile)
+        return profile
+
 
 class FakeUpdates(QObject):
     started = Signal()
@@ -118,6 +127,18 @@ def test_rule_check_result_is_cached(qtbot, monkeypatch):
     page._refresh_rule_hint(profile)
     page._refresh_rule_hint(profile)
     assert calls == ["p1"]
+
+
+def test_rename_updates_the_profile_and_details(qtbot, monkeypatch):
+    page, profiles = _page(qtbot)
+    monkeypatch.setattr(
+        "mihomo_lite.ui.profile_page.QInputDialog.getText",
+        lambda *args, **kwargs: ("Renamed profile", True),
+    )
+    page._rename()
+    qtbot.wait(20)
+    assert profiles.get("p2").name == "Renamed profile"
+    assert page._detail_name.full_text() == "Renamed profile"
 
 
 def test_clicking_a_profile_card_selects_it(qtbot):

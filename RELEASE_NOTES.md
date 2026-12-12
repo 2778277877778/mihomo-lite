@@ -1,4 +1,4 @@
-# Mihomo Lite v0.8.1
+# Mihomo Lite v0.8.2
 
 Optional accelerated downloads, with both features off by default.
 
@@ -6,6 +6,14 @@ Optional accelerated downloads, with both features off by default.
 
 ### What changed
 
+- **Custom profile names.** Any imported profile can be renamed from its detail panel. The name
+  is stored in `profiles/index.json`, survives subscription refreshes, and leaves the imported
+  YAML untouched.
+- **Small-window responsiveness.** Long labels now elide with full-text tooltips, the Profiles
+  split adapts to the window width with scrollable details, and proxy status moved to its own
+  row so controls are no longer squeezed at the minimum window size.
+- **Accessibility pass.** 14px body type, AA secondary-text contrast and visible keyboard focus
+  rings for the primary, chip, danger and ghost buttons.
 - **Security and stability fixes from the 2026-12 audit.** Traffic WebSocket reconnect backoff is
   now interruptible, and shutdown restores the Windows system proxy before stopping the socket
   and core. Proxy restore is ownership-checked, so a proxy changed by the user or another VPN is
@@ -83,18 +91,24 @@ Optional accelerated downloads, with both features off by default.
 
 ### Verify
 
-- All existing tests plus the new download tests pass: `pytest` (260 tests).
+- All existing tests plus the new download tests pass: `pytest` (269 tests).
 - `ruff check src tests` is clean.
 - Listener syntax was checked against the bundled core (Mihomo v1.19.33) and a real core was
   started to confirm `name/type: mixed/listen: 127.0.0.1/port/proxy` binds correctly.
 
-Download `MihomoLite-Setup-0.8.1-x64.exe` or `MihomoLite-0.8.1-portable-x64.zip`.
+Download `MihomoLite-Setup-0.8.2-x64.exe` or `MihomoLite-0.8.2-portable-x64.zip`.
 Windows 10/11 x64; the installer is not code-signed yet.
 
 ## 中文
 
 ### 本次更新
 
+- **自定义配置名称。** 任意已导入配置都可以在详情面板重命名；名称持久化在
+  `profiles/index.json`，订阅刷新后仍保留，且不改动导入的 YAML。
+- **小窗自适应。** 长文本自动省略并保留完整 Tooltip，配置页左右栏自适应且详情可滚动，
+  代理页状态独立成行，最小窗口下控件不再被挤压。
+- **可访问性改进。** 正文 14px、次级文字达到 AA 对比度，主按钮/Chip/危险/幽灵按钮增加
+  可见键盘焦点环。
 - **2026-12 安全/稳定性审计修复。** 流量 WebSocket 重连退避可中断，退出时先恢复 Windows
   系统代理再停止流量线程和内核；代理恢复增加所有权校验，崩溃后不再覆盖用户或其它 VPN 改过的
   设置；不可信 YAML 别名增加展开预算（40 万节点、深度 64、拒绝递归别名）；节点/组名做 URL
@@ -150,10 +164,10 @@ Windows 10/11 x64; the installer is not code-signed yet.
 
 ### 验证
 
-- 原有测试与新增下载测试全部通过：`pytest`（260 个测试）。
+- 原有测试与新增下载测试全部通过：`pytest`（269 个测试）。
 - `ruff check src tests` 无报错。
 - listeners 写法已对照内置内核（Mihomo v1.19.33）的官方文档与源码，并用真实内核启动验证
   `name/type: mixed/listen: 127.0.0.1/port/proxy` 能正常绑定。
 
-下载 `MihomoLite-Setup-0.8.1-x64.exe` 或 `MihomoLite-0.8.1-portable-x64.zip`。
+下载 `MihomoLite-Setup-0.8.2-x64.exe` 或 `MihomoLite-0.8.2-portable-x64.zip`。
 支持 Windows 10/11 x64，安装包暂未签名。
