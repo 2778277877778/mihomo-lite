@@ -96,9 +96,11 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
 No core download is needed: the installer and portable package already contain one. You can
 optionally download the standalone core archive from the same release:
 
-1. Download `MihomoLite-Core-<version>-windows-amd64.zip`.
-2. Copy `mihomo.exe` (and `wintun.dll` for TUN) into the app's `runtime` folder.
-3. Or point **Settings -> Mihomo core -> Browse...** at the extracted `mihomo.exe`.
+1. Download `MihomoLite-Core-<version>-windows-amd64.zip` and extract it.
+2. Double-click **Install-Core.cmd**; it auto-detects Mihomo Lite, backs up the old core,
+   installs `mihomo.exe`/`wintun.dll`, verifies the new core and restarts the app.
+3. Manual fallback: copy `mihomo.exe` (and `wintun.dll` for TUN) into the app's `runtime`
+   folder, or point **Settings -> Mihomo core -> Browse...** at the extracted `mihomo.exe`.
 
 The archive also contains the GPL license texts and a `README.txt` with SHA-256 hashes.
 
@@ -108,7 +110,7 @@ The archive also contains the GPL license texts and a `README.txt` with SHA-256 
 | --- | --- |
 | `MihomoLite-Setup-<version>-x64.exe` | Installer, bundled Mihomo core and wintun.dll |
 | `MihomoLite-<version>-portable-x64.zip` | Portable onedir build with the same bundled runtime |
-| `MihomoLite-Core-<version>-windows-amd64.zip` | Standalone `mihomo.exe`, `wintun.dll`, GPL texts and hashes |
+| `MihomoLite-Core-<version>-windows-amd64.zip` | `Install-Core.cmd`, `install-core.ps1`, standalone `mihomo.exe`, `wintun.dll`, GPL texts and hashes |
 | `SHA256SUMS.txt` | SHA-256 for every archive above |
 
 The standalone core is optional; it is for users who want to inspect, replace or manually
@@ -247,9 +249,11 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
 
 不需要另外下载内核，安装包和便携包已内置。也可以从同一个 Release 下载独立内核包：
 
-1. 下载 `MihomoLite-Core-<版本>-windows-amd64.zip`。
-2. 把 `mihomo.exe`（TUN 还需 `wintun.dll`）复制到程序的 `runtime` 目录。
-3. 或在 **Settings -> Mihomo core -> 浏览...** 中直接选择解压后的 `mihomo.exe`。
+1. 下载并解压 `MihomoLite-Core-<版本>-windows-amd64.zip`。
+2. 双击 **Install-Core.cmd**：自动查找 Mihomo Lite、备份旧内核、安装
+   `mihomo.exe`/`wintun.dll`、校验新内核并重启程序。
+3. 手动方式：把 `mihomo.exe`（TUN 还需 `wintun.dll`）复制到程序 `runtime` 目录，
+   或在 **Settings -> Mihomo core -> 浏览...** 中选择解压后的 `mihomo.exe`。
 
 压缩包内还包含 GPL 许可证文本和带 SHA-256 的 `README.txt`。
 
@@ -259,7 +263,7 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
 | --- | --- |
 | `MihomoLite-Setup-<版本>-x64.exe` | 安装程序，内置 Mihomo 内核和 wintun.dll |
 | `MihomoLite-<版本>-portable-x64.zip` | 免安装目录版，内置同样的运行时 |
-| `MihomoLite-Core-<版本>-windows-amd64.zip` | 独立 `mihomo.exe`、`wintun.dll`、GPL 文本和校验值 |
+| `MihomoLite-Core-<版本>-windows-amd64.zip` | `Install-Core.cmd`、`install-core.ps1`、独立 `mihomo.exe`、`wintun.dll`、GPL 文本和校验值 |
 | `SHA256SUMS.txt` | 上述所有压缩包的 SHA-256 |
 
 独立内核包是可选项，适合只想查看、替换或手动安装内核、不想重新解压整个程序的用户。

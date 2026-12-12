@@ -96,7 +96,7 @@ Optional accelerated downloads, with both features off by default.
 - Listener syntax was checked against the bundled core (Mihomo v1.19.33) and a real core was
   started to confirm `name/type: mixed/listen: 127.0.0.1/port/proxy` binds correctly.
 
-Download `MihomoLite-Setup-0.8.2-x64.exe`, `MihomoLite-0.8.2-portable-x64.zip`, or the standalone `MihomoLite-Core-0.8.2-windows-amd64.zip` (mihomo.exe + wintun.dll + GPL license texts).
+Download `MihomoLite-Setup-0.8.2-x64.exe`, `MihomoLite-0.8.2-portable-x64.zip`, or the standalone `MihomoLite-Core-0.8.2-windows-amd64.zip` (double-click `Install-Core.cmd` for automatic integration; mihomo.exe + wintun.dll + GPL license texts).
 Windows 10/11 x64; the installer is not code-signed yet.
 
 ## 中文
@@ -169,5 +169,5 @@ Windows 10/11 x64; the installer is not code-signed yet.
 - listeners 写法已对照内置内核（Mihomo v1.19.33）的官方文档与源码，并用真实内核启动验证
   `name/type: mixed/listen: 127.0.0.1/port/proxy` 能正常绑定。
 
-下载 `MihomoLite-Setup-0.8.2-x64.exe`、`MihomoLite-0.8.2-portable-x64.zip`，或独立内核包 `MihomoLite-Core-0.8.2-windows-amd64.zip`（含 mihomo.exe、wintun.dll 和 GPL 许可证文本）。
+下载 `MihomoLite-Setup-0.8.2-x64.exe`、`MihomoLite-0.8.2-portable-x64.zip`，或独立内核包 `MihomoLite-Core-0.8.2-windows-amd64.zip`（双击 `Install-Core.cmd` 自动融入；含 mihomo.exe、wintun.dll 和 GPL 许可证文本）。
 支持 Windows 10/11 x64，安装包暂未签名。

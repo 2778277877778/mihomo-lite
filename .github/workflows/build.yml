@@ -45,6 +45,7 @@ jobs:
           }
           Copy-Item licenses/mihomo-GPL-3.0.txt $stage -ErrorAction SilentlyContinue
           Copy-Item licenses/wintun-GPL-2.0.txt $stage -ErrorAction SilentlyContinue
+          Copy-Item packaging/core-installer/* $stage -Force
           $coreHash = (Get-FileHash "$stage/mihomo.exe" -Algorithm SHA256).Hash
           $wintunHash = if (Test-Path "$stage/wintun.dll") {
             (Get-FileHash "$stage/wintun.dll" -Algorithm SHA256).Hash
@@ -52,8 +53,10 @@ jobs:
           @"
           Mihomo Lite standalone core $version
 
-          Contents: mihomo.exe, optional wintun.dll, and the upstream GPL license texts.
-          To use it, copy mihomo.exe (and wintun.dll for TUN) into the app's runtime folder.
+          Contents: mihomo.exe, optional wintun.dll, Install-Core.cmd, install-core.ps1
+          and the upstream GPL license texts.
+          Double-click Install-Core.cmd to detect Mihomo Lite and install automatically.
+          Manual use: copy mihomo.exe (and wintun.dll for TUN) into the app's runtime folder.
 
           mihomo.exe SHA-256: $coreHash
           wintun.dll SHA-256: $wintunHash
