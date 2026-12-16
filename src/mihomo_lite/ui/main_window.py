@@ -10,18 +10,19 @@ from ctypes import wintypes
 from PySide6.QtCore import (
     QEasingCurve,
     QEvent,
-    QPropertyAnimation,
+    QPoint,
+    QRect,
     QRectF,
     QSize,
     Qt,
     QTimer,
+    QVariantAnimation,
     Signal,
 )
-from PySide6.QtGui import QCloseEvent, QColor, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QCloseEvent, QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
-    QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -42,7 +43,7 @@ from mihomo_lite.system import elevation
 from mihomo_lite.ui import glass
 from mihomo_lite.ui.dashboard import DashboardPage
 from mihomo_lite.ui.download_page import DownloadPage
-from mihomo_lite.ui.icon import app_icon
+from mihomo_lite.ui.icon import app_icon, selection_check_icon
 from mihomo_lite.ui.logs_page import LogsPage
 from mihomo_lite.ui.profile_page import ProfilePage
 from mihomo_lite.ui.proxy_page import ProxyPage
@@ -162,6 +163,41 @@ class TitleBar(QWidget):
         self.status.style().polish(self.status)
 
 
+class _PageFadeOverlay(QWidget):
+    """Cheap cross-fade: paints one old-page snapshot instead of effect-rendering the page."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._pixmap = QPixmap()
+        self._opacity = 0.0
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.hide()
+
+    def set_snapshot(self, pixmap: QPixmap) -> None:
+        self._pixmap = pixmap
+        self._opacity = 1.0
+        self.update()
+
+    def set_opacity(self, value: float) -> None:
+        self._opacity = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    def clear(self) -> None:
+        self._pixmap = QPixmap()
+        self._opacity = 0.0
+        self.hide()
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        if self._pixmap.isNull() or self._opacity <= 0.0:
+            return
+        painter = QPainter(self)
+        painter.setOpacity(self._opacity)
+        painter.drawPixmap(self.rect(), self._pixmap)
+        painter.end()
+
+
 class MainWindow(QMainWindow):
     restart_elevated = Signal()
 
@@ -183,6 +219,10 @@ class MainWindow(QMainWindow):
         settings = services.settings.current
         self.resize(settings.window_width, settings.window_height)
 
+        self._fade_overlay = _PageFadeOverlay(self)
+        self._fade_animation: QVariantAnimation | None = None
+        self._prewarm_queue: list[int] = []
+        self._prewarm_started = False
         self._build()
         self._wire()
         self.apply_theme(settings.theme)
@@ -215,6 +255,7 @@ class MainWindow(QMainWindow):
         # Only the dashboard is built up front; every other page is created the
         # first time it is opened, which keeps cold start short.
         self._dashboard = self._ensure_page(0)
+        self._prewarm_queue = list(range(1, len(self._factories)))
 
         body = QHBoxLayout()
         body.setContentsMargins(16, 4, 16, 10)
@@ -243,6 +284,7 @@ class MainWindow(QMainWindow):
 
         self._nav = QListWidget()
         self._nav.setObjectName("Nav")
+        self._nav.setIconSize(QSize(16, 16))
         # Sidebar selection is styled; native focus rectangles look like black frames.
         self._nav.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._nav.setFrameShape(QFrame.Shape.NoFrame)
@@ -342,26 +384,95 @@ class MainWindow(QMainWindow):
         page = self._ensure_page(index)
         if page is None:
             return
-        self._stack.setCurrentWidget(page)
-        if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        self._mark_nav(index)
+        current = self._stack.currentWidget()
+        if current is page:
             return
-        # Short fade keeps page switches from feeling like a hard cut.
-        existing = page.graphicsEffect()
-        if existing is not None:
-            page.setGraphicsEffect(None)
-            existing.deleteLater()
-        effect = QGraphicsOpacityEffect(page)
-        effect.setOpacity(0.35)
-        page.setGraphicsEffect(effect)
-        animation = QPropertyAnimation(effect, b"opacity", page)
-        animation.setDuration(150)
-        animation.setStartValue(0.35)
-        animation.setEndValue(1.0)
+        animate = (
+            current is not None
+            and self.isVisible()
+            and self._stack.isVisible()
+            and os.environ.get("QT_QPA_PLATFORM") != "offscreen"
+        )
+        snapshot = None
+        rect = QRect()
+        if animate:
+            self._stop_page_fade()
+            rect = QRect(self._stack.mapTo(self, QPoint(0, 0)), self._stack.size())
+            if rect.width() > 0 and rect.height() > 0:
+                # Grab once before switching; animating one pixmap is much cheaper
+                # than re-rendering the whole page through QGraphicsOpacityEffect.
+                snapshot = self.grab(rect)
+        else:
+            self._stop_page_fade()
+        self._stack.setCurrentWidget(page)
+        if snapshot is None:
+            return
+        self._fade_overlay.setGeometry(rect)
+        self._fade_overlay.set_snapshot(snapshot)
+        self._fade_overlay.show()
+        self._fade_overlay.raise_()
+        animation = QVariantAnimation(self)
+        animation.setDuration(180)
+        animation.setStartValue(1.0)
+        animation.setEndValue(0.0)
         animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-        animation.finished.connect(lambda: page.setGraphicsEffect(None))
-        animation.finished.connect(animation.deleteLater)
-        page._fade_animation = animation
+        animation.valueChanged.connect(
+            lambda value: self._fade_overlay.set_opacity(float(value))
+        )
+        animation.finished.connect(lambda anim=animation: self._finish_page_fade(anim))
+        self._fade_animation = animation
         animation.start()
+
+    def _mark_nav(self, index: int) -> None:
+        nav = getattr(self, "_nav", None)
+        if nav is None:
+            return
+        icon = selection_check_icon(16)
+        for row in range(nav.count()):
+            item = nav.item(row)
+            if item is not None:
+                item.setIcon(icon if row == index else QIcon())
+
+    def _stop_page_fade(self) -> None:
+        animation = getattr(self, "_fade_animation", None)
+        self._fade_animation = None
+        if animation is not None:
+            animation.stop()
+            animation.deleteLater()
+        overlay = getattr(self, "_fade_overlay", None)
+        if overlay is not None:
+            overlay.clear()
+
+    def _finish_page_fade(self, animation: QVariantAnimation | None = None) -> None:
+        if animation is not getattr(self, "_fade_animation", None):
+            return
+        overlay = getattr(self, "_fade_overlay", None)
+        if overlay is not None:
+            overlay.clear()
+        self._fade_animation = None
+        if animation is not None:
+            animation.deleteLater()
+
+    def _prewarm_next(self) -> None:
+        if not self._prewarm_queue:
+            return
+        index = self._prewarm_queue.pop(0)
+        if index not in self._pages:
+            self._ensure_page(index)
+        if self._prewarm_queue:
+            QTimer.singleShot(90, self._prewarm_next)
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        super().showEvent(event)
+        if not self._prewarm_started:
+            self._prewarm_started = True
+            QTimer.singleShot(300, self._prewarm_next)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        if getattr(self, "_fade_animation", None) is not None:
+            self._stop_page_fade()
+        super().resizeEvent(event)
 
     def show_page(self, index: int) -> None:
         if 0 <= index < self._nav.count():

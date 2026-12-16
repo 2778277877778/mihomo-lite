@@ -200,7 +200,11 @@ class ProxyManager(QObject):
                     current = done
                 self.batch_delay_progress.emit(current, total)
 
-            with ThreadPoolExecutor(max_workers=4, thread_name_prefix="proxy-delay") as pool:
+            # Delay probes are independent loopback requests; run the whole
+            # set concurrently (capped to avoid flooding a huge subscription).
+            with ThreadPoolExecutor(
+                max_workers=min(64, len(names)), thread_name_prefix="proxy-delay"
+            ) as pool:
                 list(pool.map(probe, names))
             return results
 

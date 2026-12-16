@@ -31,6 +31,7 @@ class SmoothScroller(QObject):
         super().__init__(area)
         self._area = area
         self._timer = QTimer(self)
+        self._timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._timer.setInterval(_FRAME_MS)
         self._timer.timeout.connect(self._step)
         self._velocity_v = 0.0

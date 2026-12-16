@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtWidgets import QAbstractItemView
 
 from mihomo_lite.models.app_state import AppSettings, ConnectionState
 from mihomo_lite.models.proxy import ProxyGroup, ProxyNode
@@ -90,6 +91,29 @@ def _page(qtbot):
     nodes = {"node-a": ProxyNode("node-a"), "node-b": ProxyNode("node-b")}
     page._on_groups([group], nodes)
     return page, proxy, settings, group
+
+
+def test_node_list_uses_pixel_scrolling_and_uniform_items(qtbot):
+    page, _proxy, _settings, _group = _page(qtbot)
+    assert page._node_list.verticalScrollMode() == QAbstractItemView.ScrollMode.ScrollPerPixel
+    assert page._node_list.uniformItemSizes()
+
+
+def test_sort_checkbox_has_no_focus_frame(qtbot):
+    page, _proxy, _settings, _group = _page(qtbot)
+    assert page._sort_check.focusPolicy() == Qt.FocusPolicy.NoFocus
+
+
+def test_selecting_a_node_updates_the_detail_panel(qtbot):
+    page, _proxy, _settings, _group = _page(qtbot)
+    page._node_list.setCurrentRow(1)
+    qtbot.wait(10)
+    assert page._detail_name.full_text() == "node-b"
+    assert page._use_button.isEnabled()
+    assert not page._node_list.item(1).icon().isNull()
+    assert page._node_list.item(0).icon().isNull()
+    checked = page._chip_group.checkedButton()
+    assert checked is not None and not checked.icon().isNull()
 
 
 def test_previous_node_button_switches_back(qtbot):

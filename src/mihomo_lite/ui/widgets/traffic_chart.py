@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QVariantAnimation
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
@@ -13,11 +13,51 @@ class TrafficChart(QWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._samples: tuple[tuple[int, int], ...] = ()
+        self._from: tuple[tuple[float, float], ...] = ()
+        self._progress = 1.0
         self.setMinimumHeight(160)
+        self._animation = QVariantAnimation(self)
+        self._animation.setDuration(260)
+        self._animation.setStartValue(0.0)
+        self._animation.setEndValue(1.0)
+        self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._animation.valueChanged.connect(self._on_progress)
+
+    def _on_progress(self, value: object) -> None:
+        self._progress = float(value)
+        self.update()
+
+    def _animated_samples(self) -> tuple[tuple[float, float], ...]:
+        if not self._samples:
+            return ()
+        if self._progress >= 1.0 or len(self._from) != len(self._samples):
+            return tuple((float(a), float(b)) for a, b in self._samples)
+        t = self._progress
+        return tuple(
+            (start[0] + (target[0] - start[0]) * t, start[1] + (target[1] - start[1]) * t)
+            for start, target in zip(self._from, self._samples, strict=False)
+        )
 
     def set_samples(self, samples: tuple[tuple[int, int], ...]) -> None:
-        self._samples = samples
-        self.update()
+        new = tuple(samples[-120:])
+        if new == self._samples:
+            return
+        old = self._animated_samples()
+        if not old:
+            self._from = tuple((0.0, 0.0) for _ in new)
+        else:
+            self._from = tuple(
+                old[index] if index < len(old) else old[-1] for index in range(len(new))
+            )
+        self._samples = new
+        if not self.isVisible() or not new:
+            self._animation.stop()
+            self._progress = 1.0
+            self.update()
+            return
+        self._progress = 0.0
+        self._animation.stop()
+        self._animation.start()
 
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
         painter = QPainter(self)
@@ -28,7 +68,7 @@ class TrafficChart(QWidget):
         painter.setBrush(QColor(255, 255, 255, 8))
         painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 18, 18)
 
-        samples = self._samples[-120:]
+        samples = self._animated_samples()[-120:]
         if len(samples) < 2:
             painter.setPen(QColor(160, 170, 190, 160))
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Waiting for traffic…")

@@ -110,6 +110,9 @@ def test_profile_page_renders_one_card_per_profile(qtbot):
     assert set(page._cards) == {"p1", "p2"}
     assert page._cards["p2"].property("active") == "true"
     assert page._cards["p2"].property("selected") == "true"
+    assert page._cards["p2"]._check.isVisible()
+    assert not page._cards["p2"]._chevron.isVisible()
+    assert not page._cards["p1"]._check.isVisible()
 
 
 def test_rule_check_result_is_cached(qtbot, monkeypatch):

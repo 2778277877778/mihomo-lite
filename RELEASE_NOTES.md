@@ -1,4 +1,4 @@
-# Mihomo Lite v0.8.2
+# Mihomo Lite v0.8.3
 
 Optional accelerated downloads, with both features off by default.
 
@@ -6,6 +6,23 @@ Optional accelerated downloads, with both features off by default.
 
 ### What changed
 
+- **Dashboard summary tiles.** The dashboard now shows a 2×2 grid for the active profile,
+  current node, latency ring (green/amber/red by health) and public/LAN IP, with a compact
+  segmented Rule / Global / Direct control.
+- **Profiles-style Proxies page.** Group chips stay at the top; the node list is now a card-style
+  master list on the left and a node detail panel on the right, with latency, jitter, active
+  badge and Use this node / Previous node actions.
+- **Smooth charts and scrolling.** Traffic and latency charts interpolate new samples with a
+  260 ms OutCubic animation; the node list uses per-pixel inertia, uniform row heights, batched
+  rebuilds and a precise 60 Hz timer. Page switches cross-fade one snapshot instead of
+  effect-rendering the whole page, and pages are prewarmed after first show.
+- **Faster proxy actions.** Test all nodes runs up to 64 latency probes concurrently; Check IP
+  and Speed test disable during work and recover on completion/error.
+- **Clearer selection.** Navigation, outbound mode, profile cards, group chips and proxy nodes
+  show a check mark in addition to the blue fill. The sort checkbox no longer leaves a blue
+  focus frame.
+- **Fixes.** Latency ring alignment, crowded outbound mode bar and the small-window dashboard
+  overflow were corrected.
 - **Custom profile names.** Any imported profile can be renamed from its detail panel. The name
   is stored in `profiles/index.json`, survives subscription refreshes, and leaves the imported
   YAML untouched.
@@ -91,18 +108,29 @@ Optional accelerated downloads, with both features off by default.
 
 ### Verify
 
-- All existing tests plus the new download tests pass: `pytest` (269 tests).
+- All existing tests plus the new download tests pass: `pytest` (272 tests).
 - `ruff check src tests` is clean.
 - Listener syntax was checked against the bundled core (Mihomo v1.19.33) and a real core was
   started to confirm `name/type: mixed/listen: 127.0.0.1/port/proxy` binds correctly.
 
-Download `MihomoLite-Setup-0.8.2-x64.exe`, `MihomoLite-0.8.2-portable-x64.zip`, or the standalone `MihomoLite-Core-0.8.2-windows-amd64.zip` (double-click `Install-Core.cmd` for automatic integration; mihomo.exe + wintun.dll + GPL license texts).
+Download `MihomoLite-Setup-0.8.3-x64.exe`, `MihomoLite-0.8.3-portable-x64.zip`, or the standalone `MihomoLite-Core-0.8.3-windows-amd64.zip` (double-click `Install-Core.cmd` for automatic integration; mihomo.exe + wintun.dll + GPL license texts).
 Windows 10/11 x64; the installer is not code-signed yet.
 
 ## 中文
 
 ### 本次更新
 
+- **首页图形卡片。** 首页改为 2×2 卡片：当前配置、当前节点、延迟圆环（按质量显示绿/黄/橙/红）
+  和公网/局域网 IP；出站模式改为更宽松的分段控件 Rule / Global / Direct。
+- **代理页主从布局。** 顶部保留策略组 Chip；左侧为卡片式节点列表，右侧为节点详情，显示延迟、抖动、
+  当前使用徽章，并提供「使用此节点」「上一个节点」。
+- **图表与滚动更顺滑。** 流量和延迟图表的采样用 260ms OutCubic 插值过渡；节点列表使用像素级
+  惯性滚动、统一行高、批量重建和精确 60Hz 定时器。翻页用单张快照交叉淡出，不再整页重绘，并在
+  首屏后预热其余页面。
+- **代理操作提速。** 全部节点测速最多 64 路并发；检测 IP 与测速在进行中禁用按钮，完成/失败后恢复。
+- **选中态更明确。** 导航、出站模式、配置卡片、策略组和节点列表在蓝色填充外增加勾选标记；
+  按延迟排序复选框不再留下蓝色焦点框。
+- **修复。** 延迟圆环偏位、出站模式拥挤、小窗首页溢出等问题已修正。
 - **自定义配置名称。** 任意已导入配置都可以在详情面板重命名；名称持久化在
   `profiles/index.json`，订阅刷新后仍保留，且不改动导入的 YAML。
 - **小窗自适应。** 长文本自动省略并保留完整 Tooltip，配置页左右栏自适应且详情可滚动，
@@ -164,10 +192,10 @@ Windows 10/11 x64; the installer is not code-signed yet.
 
 ### 验证
 
-- 原有测试与新增下载测试全部通过：`pytest`（269 个测试）。
+- 原有测试与新增下载测试全部通过：`pytest`（272 个测试）。
 - `ruff check src tests` 无报错。
 - listeners 写法已对照内置内核（Mihomo v1.19.33）的官方文档与源码，并用真实内核启动验证
   `name/type: mixed/listen: 127.0.0.1/port/proxy` 能正常绑定。
 
-下载 `MihomoLite-Setup-0.8.2-x64.exe`、`MihomoLite-0.8.2-portable-x64.zip`，或独立内核包 `MihomoLite-Core-0.8.2-windows-amd64.zip`（双击 `Install-Core.cmd` 自动融入；含 mihomo.exe、wintun.dll 和 GPL 许可证文本）。
+下载 `MihomoLite-Setup-0.8.3-x64.exe`、`MihomoLite-0.8.3-portable-x64.zip`，或独立内核包 `MihomoLite-Core-0.8.3-windows-amd64.zip`（双击 `Install-Core.cmd` 自动融入；含 mihomo.exe、wintun.dll 和 GPL 许可证文本）。
 支持 Windows 10/11 x64，安装包暂未签名。

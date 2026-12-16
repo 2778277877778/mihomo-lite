@@ -94,9 +94,16 @@ class ProfileCard(QFrame):
             badge = QLabel(tr("Active"))
             badge.setObjectName("ProfileBadgeActive")
             right.addWidget(badge, 0, Qt.AlignmentFlag.AlignRight)
-        chevron = QLabel("›")
-        chevron.setObjectName("ProfileChevron")
-        right.addWidget(chevron, 0, Qt.AlignmentFlag.AlignRight)
+        self._check = QLabel("✓")
+        self._check.setObjectName("SelectionCheck")
+        self._check.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._check.setFixedSize(18, 18)
+        self._check.setVisible(selected)
+        right.addWidget(self._check, 0, Qt.AlignmentFlag.AlignRight)
+        self._chevron = QLabel("›")
+        self._chevron.setObjectName("ProfileChevron")
+        self._chevron.setVisible(not selected)
+        right.addWidget(self._chevron, 0, Qt.AlignmentFlag.AlignRight)
         layout.addLayout(right, 0)
 
         # Let clicks reach the card itself rather than being swallowed by labels.
@@ -107,6 +114,8 @@ class ProfileCard(QFrame):
         if self.property("selected") == ("true" if selected else "false"):
             return
         self.setProperty("selected", "true" if selected else "false")
+        self._check.setVisible(selected)
+        self._chevron.setVisible(not selected)
         self.style().unpolish(self)
         self.style().polish(self)
         self.update()

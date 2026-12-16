@@ -73,6 +73,12 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
   when installed, plus
 - Every GitHub release also attaches a standalone `MihomoLite-Core-<version>-windows-amd64.zip`
   containing the pinned Mihomo core, wintun.dll and GPL license texts
+- Selection states add a check mark to the blue fill across navigation, mode segments, profile
+  cards, group chips and proxy nodes; traffic/latency charts interpolate smoothly and the
+  all-nodes latency test runs up to 64 probes concurrently
+- Dashboard summary tiles visualize the profile, current node, latency ring and public/LAN IP;
+  the Proxies page uses the same master-detail layout as Profiles, with card rows and a node
+  detail panel
 - MyFinder-inspired neutral UI: flat iOS-like surfaces, blue accent, semantic status colours and
   a master-detail Profiles page with compact rows plus a structured detail panel
 - New blue-violet glass app icon across the taskbar and tray, with themed, readable tray menus
@@ -81,7 +87,7 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
 - Tray icon, start-with-Windows, single-instance guard, connect on launch
 - Log copy/export with secrets redacted, and a live node filter
 - English / 中文 interface switch, public IP check and per-node speed test
-- macOS-style momentum (inertial) scrolling with a restrained glide (~40 px per notch), and instant node selection feedback
+- macOS-style momentum (inertial) scrolling with a restrained glide (~40 px per notch); the proxy node list scrolls per-pixel with uniform row heights for smooth wheel tracking, and node selection feedback is instant
 - Scroll wheels never change unfocused inputs (ports, stack, language), preventing accidental edits
 - Scroll direction follows the system by default, with an "Invert scroll direction" switch
 
@@ -133,7 +139,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # run
-pytest                         # 269 tests
+pytest                         # 272 tests
 ruff check src tests           # lint
 ```
 
@@ -229,6 +235,10 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
 - MUSE 风格字体：内置 Inter（Meta Optimistic 的开源替代），系统装有 Optimistic 时优先使用；
 - 每个 GitHub Release 额外附带独立内核包 `MihomoLite-Core-<version>-windows-amd64.zip`，
   内含 pinned Mihomo 内核、wintun.dll 与 GPL 许可证；
+- 导航、出站模式、配置卡片、策略组和节点列表的选中态在蓝色填充外增加勾选标记；流量/延迟图表
+  使用平滑插值动画，全部节点测速最多 64 路并发；
+- 首页用图形化卡片展示配置、当前节点、延迟环和公网/局域网 IP；代理页采用与配置页一致的
+  主从布局（卡片节点列表 + 节点详情面板）；
 - 参考 MyFinder 的扁平 iOS 风格：中性黑白灰表面、蓝色主操作、语义状态色，以及
   “配置列表 + 详情面板”的主从式配置页
 - 全新蓝紫玻璃应用图标（任务栏 / 托盘），托盘右键菜单在深浅主题下均清晰可读
@@ -236,7 +246,7 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
 - 托盘常驻、开机自启、单实例保护、启动即连接
 - 日志一键复制/导出（自动脱敏），节点列表实时过滤
 - 中英文界面切换、公网 IP 检测、节点测速
-- 类 macOS 的惯性滚动，力度克制（每格约 40px、松手后快速回落），节点切换即时高亮反馈
+- 类 macOS 的惯性滚动，力度克制（每格约 40px、松手后快速回落）；代理节点列表按像素滚动并统一行高，滚轮跟手不跳行，节点切换即时高亮反馈
 - 未聚焦的输入控件不会被滚轮误改（端口、TUN 栈、语言等），避免滚动页面时改坏设置
 - 滚动方向默认与系统一致，可在设置里勾选"反转滚动方向"适配不同触控板驱动
 
@@ -285,7 +295,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # 运行
-pytest                         # 269 个测试
+pytest                         # 272 个测试
 ruff check src tests           # 代码检查
 ```
 

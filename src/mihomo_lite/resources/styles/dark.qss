@@ -462,6 +462,13 @@ QLabel#ProfileIcon[kind="local"] {
     background: rgba(255, 255, 255, 0.08);
     color: #8e8e93;
 }
+QLabel#SelectionCheck {
+    background: #0a84ff;
+    color: #ffffff;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 700;
+}
 QLabel#ProfileChevron {
     color: #8e8e93;
     font-size: 18px;
@@ -536,3 +543,78 @@ QPushButton#Primary:focus { border: 1px solid #ffffff; }
 QPushButton#Chip:focus { border: 1px solid #0a84ff; }
 QPushButton#Danger:focus { border: 1px solid #ff3b30; }
 QPushButton#Ghost:focus { border: 1px solid #0a84ff; }
+
+/* ---- proxy list / node detail --------------------------------------- */
+QListWidget#ProxyList {
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+QListWidget#ProxyList::item {
+    background: #2c2c2e;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    padding: 11px 12px;
+    margin: 3px 0;
+    color: #ffffff;
+}
+QListWidget#ProxyList::item:hover { background: #3a3a3c; }
+QListWidget#ProxyList::item:selected {
+    background: rgba(10, 132, 255, 0.22);
+    border: 1px solid rgba(10, 132, 255, 0.55);
+    color: #ffffff;
+}
+QLabel#DetailLatency {
+    font-size: 24px;
+    font-weight: 700;
+    color: #ffffff;
+}
+QLabel#DetailLatency[state="fast"] { color: #34c759; }
+QLabel#DetailLatency[state="warn"] { color: #ffcc00; }
+QLabel#DetailLatency[state="slow"] { color: #ff9f0a; }
+QLabel#DetailLatency[state="error"] { color: #ff3b30; }
+
+/* ---- dashboard graphical summary tiles ------------------------------ */
+QFrame#InfoTile {
+    background: #2c2c2e;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 14px;
+}
+QLabel#InfoValue {
+    font-size: 16px;
+    font-weight: 600;
+    color: #ffffff;
+}
+QLabel#InfoSub {
+    font-size: 12px;
+    color: #8e8e93;
+}
+QLabel#InfoBadge {
+    border-radius: 10px;
+    background: rgba(10, 132, 255, 0.20);
+    color: #4da3ff;
+    font-size: 11px;
+    font-weight: 700;
+}
+QLabel#InfoBadge[tone="green"] { background: rgba(52, 199, 89, 0.18); color: #34c759; }
+QLabel#InfoBadge[tone="amber"] { background: rgba(255, 159, 10, 0.18); color: #ff9f0a; }
+QLabel#InfoBadge[tone="teal"] { background: rgba(48, 209, 194, 0.18); color: #40c8e0; }
+
+/* ---- outbound mode segmented control -------------------------------- */
+QFrame#ModeBar { background: transparent; border: none; }
+QFrame#Segmented {
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+}
+QPushButton#Segment {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 6px 12px;
+    color: #8e8e93;
+    font-weight: 500;
+}
+QPushButton#Segment:hover { background: rgba(255, 255, 255, 0.07); color: #ffffff; }
+QPushButton#Segment:checked { background: #0a84ff; color: #ffffff; font-weight: 600; }
+QPushButton#Segment:disabled { color: rgba(255, 255, 255, 0.30); }
+QPushButton#Segment:focus { border: 1px solid #0a84ff; }

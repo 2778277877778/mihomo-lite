@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QBrush, QColor
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QBrush, QColor, QIcon
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QButtonGroup,
     QCheckBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -23,6 +25,7 @@ from mihomo_lite.core.services import Services
 from mihomo_lite.i18n import tr
 from mihomo_lite.models.app_state import ConnectionState
 from mihomo_lite.models.proxy import ProxyGroup, ProxyNode
+from mihomo_lite.ui.icon import selection_check_icon
 from mihomo_lite.ui.widgets.elided import ElidedLabel
 from mihomo_lite.ui.widgets.smooth_scroll import enable_smooth_scroll
 
@@ -36,6 +39,8 @@ class ProxyPage(QWidget):
         self._stats: dict[str, dict[str, int]] = {}
         self._current_group: str = ""
         self._history: dict[str, str] = dict(services.settings.current.last_proxy_nodes)
+        self._ip_busy = False
+        self._speed_busy = False
         self._render_timer = QTimer(self)
         self._render_timer.setSingleShot(True)
         self._render_timer.setInterval(80)
@@ -99,30 +104,98 @@ class ProxyPage(QWidget):
         self._chip_group.setExclusive(True)
         self._chip_group.idClicked.connect(self._select_chip)
 
-        row = QHBoxLayout()
-        row.setSpacing(10)
+        self._group_hint = ElidedLabel("")
+        self._group_hint.setObjectName("Hint")
+        root.addWidget(self._group_hint)
+
+        split = QHBoxLayout()
+        split.setSpacing(14)
+
+        left = QVBoxLayout()
+        left.setSpacing(8)
         self._filter = QLineEdit()
         self._filter.setPlaceholderText(tr("Filter nodes…"))
         self._filter.setMinimumWidth(180)
         self._filter.textChanged.connect(self._filter_nodes)
-        row.addWidget(self._filter, 1)
+        left.addWidget(self._filter)
+
         self._sort_check = QCheckBox(tr("Sort by latency"))
+        # Clicking a checkbox should not leave a focus frame around it; the
+        # checked state is the feedback the user asked for.
+        self._sort_check.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._sort_check.toggled.connect(self._render_nodes)
-        row.addWidget(self._sort_check)
+        left.addWidget(self._sort_check)
+
+        self._node_list = QListWidget()
+        self._node_list.setObjectName("ProxyList")
+        self._node_list.setIconSize(QSize(16, 16))
+        self._node_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._node_list.setFixedWidth(300)
+        # The inertial scroller feeds pixel deltas into the scrollbar. With Qt's
+        # default ScrollPerItem mode those pixels become whole item jumps, which
+        # looks like stutter on every wheel notch.
+        self._node_list.setVerticalScrollMode(
+            QAbstractItemView.ScrollMode.ScrollPerPixel
+        )
+        self._node_list.setUniformItemSizes(True)
+        self._node_list.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        enable_smooth_scroll(self._node_list)
+        self._node_list.itemClicked.connect(self._apply_item)
+        self._node_list.currentItemChanged.connect(self._on_node_selected)
+        left.addWidget(self._node_list, 1)
+        split.addLayout(left)
+
+        right = QVBoxLayout()
+        right.setSpacing(12)
+        detail = QFrame()
+        detail.setObjectName("Card")
+        detail_layout = QVBoxLayout(detail)
+        detail_layout.setContentsMargins(16, 14, 16, 14)
+        detail_layout.setSpacing(8)
+        detail_title = QLabel(tr("Node details"))
+        detail_title.setObjectName("MetricLabel")
+        detail_layout.addWidget(detail_title)
+        name_row = QHBoxLayout()
+        name_row.setSpacing(8)
+        self._detail_name = ElidedLabel(tr("Select a node"))
+        self._detail_name.setObjectName("ProfileDetailName")
+        name_row.addWidget(self._detail_name, 1)
+        self._detail_badge = QLabel(tr("Active"))
+        self._detail_badge.setObjectName("ProfileBadgeActive")
+        self._detail_badge.setVisible(False)
+        name_row.addWidget(self._detail_badge, 0)
+        detail_layout.addLayout(name_row)
+        self._detail_group = ElidedLabel("")
+        self._detail_group.setObjectName("ProfileDetailKind")
+        detail_layout.addWidget(self._detail_group)
+        self._detail_latency = QLabel("—")
+        self._detail_latency.setObjectName("DetailLatency")
+        detail_layout.addWidget(self._detail_latency)
+        self._detail_jitter = ElidedLabel("")
+        self._detail_jitter.setObjectName("Hint")
+        detail_layout.addWidget(self._detail_jitter)
+        self._detail_note = ElidedLabel("")
+        self._detail_note.setObjectName("Hint")
+        detail_layout.addWidget(self._detail_note)
+        detail_layout.addStretch(1)
+        right.addWidget(detail, 1)
+
+        actions = QHBoxLayout()
+        actions.setSpacing(8)
+        self._use_button = QPushButton(tr("Use this node"))
+        self._use_button.setObjectName("Primary")
+        self._use_button.clicked.connect(self._use_selected_node)
+        actions.addWidget(self._use_button)
         self._previous_button = QPushButton(tr("Previous node"))
         self._previous_button.clicked.connect(self._use_previous_node)
         self._previous_button.setEnabled(False)
-        row.addWidget(self._previous_button)
-        self._group_hint = ElidedLabel("")
-        self._group_hint.setObjectName("Hint")
-        root.addLayout(row)
-        root.addWidget(self._group_hint)
-
-        self._node_list = QListWidget()
-        self._node_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        enable_smooth_scroll(self._node_list)
-        self._node_list.itemClicked.connect(self._apply_item)
-        root.addWidget(self._node_list, 1)
+        actions.addWidget(self._previous_button)
+        actions.addStretch(1)
+        right.addLayout(actions)
+        split.addLayout(right, 1)
+        root.addLayout(split, 1)
 
         self._status = ElidedLabel("")
         self._status.setObjectName("Hint")
@@ -161,6 +234,12 @@ class ProxyPage(QWidget):
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setObjectName("Chip")
+            button.setIconSize(QSize(14, 14))
+            button.toggled.connect(
+                lambda checked, b=button: b.setIcon(
+                    selection_check_icon(14) if checked else QIcon()
+                )
+            )
             self._chip_group.addButton(button, index)
             self._chip_layout.insertWidget(self._chip_layout.count() - 1, button)
 
@@ -214,13 +293,17 @@ class ProxyPage(QWidget):
     def _render_nodes(self) -> None:
         self._render_timer.stop()
         group = self._group()
+        self._node_list.setUpdatesEnabled(False)
         self._node_list.clear()
         if group is None:
+            self._node_list.setUpdatesEnabled(True)
             self._update_previous_button()
+            self._update_detail()
             return
         members = list(group.members)
         if self._sort_check.isChecked():
             members.sort(key=self._latency_sort_key)
+        current_item = None
         for member in members:
             delay = group.delay_of(member)
             label = self._node_title(member, delay)
@@ -232,12 +315,16 @@ class ProxyPage(QWidget):
                 font = item.font()
                 font.setBold(True)
                 item.setFont(font)
+                current_item = item
             colour = self._delay_colour(delay)
             if colour is not None:
                 item.setForeground(QBrush(QColor(colour)))
             self._node_list.addItem(item)
+        self._node_list.setUpdatesEnabled(True)
         self._filter_nodes(self._filter.text())
+        self._node_list.setCurrentItem(current_item or self._node_list.item(0))
         self._update_previous_button()
+        self._update_detail()
 
     def _latency_sort_key(self, name: str) -> tuple[bool, int, str]:
         delay = self._stats.get(name, {}).get("delay")
@@ -261,6 +348,72 @@ class ProxyPage(QWidget):
             if can_use and target
             else tr("No previous node for this group.")
         )
+
+    def _on_node_selected(self, current: object, _previous: object) -> None:
+        self._update_detail()
+
+    def _use_selected_node(self) -> None:
+        item = self._node_list.currentItem()
+        if item is not None:
+            self._apply_item(item)
+
+    def _mark_node_check(self) -> None:
+        current = self._node_list.currentItem()
+        icon = selection_check_icon(16)
+        for row in range(self._node_list.count()):
+            entry = self._node_list.item(row)
+            if entry is not None:
+                entry.setIcon(icon if entry is current else QIcon())
+
+    def _update_detail(self) -> None:
+        self._mark_node_check()
+        item = self._node_list.currentItem()
+        group = self._group()
+        if item is None or group is None:
+            self._detail_name.setText(tr("Select a node"))
+            self._detail_group.setText("")
+            self._detail_badge.setVisible(False)
+            self._detail_latency.setText("—")
+            self._detail_latency.setProperty("state", "none")
+            self._detail_latency.style().unpolish(self._detail_latency)
+            self._detail_latency.style().polish(self._detail_latency)
+            self._detail_jitter.setText("")
+            self._detail_note.setText("")
+            self._use_button.setEnabled(False)
+            return
+        member = str(item.data(Qt.ItemDataRole.UserRole) or "")
+        delay = group.delay_of(member)
+        stats = self._stats.get(member, {})
+        if delay is None:
+            delay = stats.get("delay")
+        if delay is None:
+            latency = "—"
+            state = "none"
+        elif delay <= 0:
+            latency = tr("timeout")
+            state = "error"
+        else:
+            latency = f"{delay} ms"
+            state = "fast" if delay <= 120 else ("warn" if delay <= 300 else "slow")
+        is_current = member == group.now
+        self._detail_name.setText(member)
+        self._detail_group.setText(f"{group.name} · {group.type}")
+        self._detail_badge.setVisible(is_current)
+        self._detail_latency.setText(latency)
+        self._detail_latency.setProperty("state", state)
+        self._detail_latency.style().unpolish(self._detail_latency)
+        self._detail_latency.style().polish(self._detail_latency)
+        jitter = stats.get("jitter", 0)
+        self._detail_jitter.setText(
+            tr("Jitter: {value} ms").format(value=jitter) if jitter else ""
+        )
+        if not group.is_selector:
+            self._detail_note.setText(tr("This group cannot be selected manually."))
+        elif is_current:
+            self._detail_note.setText(tr("Current node"))
+        else:
+            self._detail_note.setText(tr("Click to use this node"))
+        self._use_button.setEnabled(group.is_selector and not is_current)
 
     @staticmethod
     def _delay_colour(delay: int | None) -> str | None:
@@ -360,14 +513,29 @@ class ProxyPage(QWidget):
         if not self._services.connection.is_connected:
             self._status.setText(tr("Connect first."))
             return
+        if self._ip_busy:
+            return
+        self._ip_busy = True
+        self._ip_button.setEnabled(False)
         self._status.setText(tr("Checking the public IP…"))
+
+        def _finish() -> None:
+            self._ip_busy = False
+            self._ip_button.setEnabled(self._services.connection.is_connected)
+
+        def _ok(result: object) -> None:
+            _finish()
+            self._status.setText(f"Public IP: {result.address}  ({result.source})")
+
+        def _failed(message: str) -> None:
+            _finish()
+            self._status.setText(message)
+
         self._services.runner.submit(
             net_tools.fetch_public_ip,
             args=(self._proxy_server(),),
-            on_success=lambda result: self._status.setText(
-                f"Public IP: {result.address}  ({result.source})"
-            ),
-            on_error=self._status.setText,
+            on_success=_ok,
+            on_error=_failed,
         )
 
     def _speed_test(self) -> None:
@@ -383,9 +551,17 @@ class ProxyPage(QWidget):
         node = str(item.data(Qt.ItemDataRole.UserRole) or "")
         if not node:
             return
+        if self._speed_busy:
+            return
         server = self._proxy_server()
         previous = group.now
+        self._speed_busy = True
+        self._speed_button.setEnabled(False)
         self._status.setText(f"Testing {node}…")
+
+        def finish() -> None:
+            self._speed_busy = False
+            self._speed_button.setEnabled(self._services.connection.is_connected)
 
         def restore() -> None:
             if previous:
@@ -393,10 +569,12 @@ class ProxyPage(QWidget):
 
         def failed(message: str) -> None:
             restore()
+            finish()
             self._status.setText(message)
 
         def measured(mbps: float) -> None:
             restore()
+            finish()
             self._status.setText(f"{node}: {mbps:.1f} Mbit/s")
 
         def switched(_result: object) -> None:
@@ -416,8 +594,9 @@ class ProxyPage(QWidget):
 
     def _on_state(self, state: ConnectionState) -> None:
         connected = state is ConnectionState.CONNECTED
-        for button in (self._refresh_button, self._ip_button, self._speed_button):
-            button.setEnabled(connected)
+        self._refresh_button.setEnabled(connected)
+        self._ip_button.setEnabled(connected and not self._ip_busy)
+        self._speed_button.setEnabled(connected and not self._speed_busy)
         self._delay_button.setEnabled(connected and not self._services.proxy.batch_running)
         self._update_previous_button()
         self._filter.setEnabled(connected)
@@ -435,3 +614,12 @@ class ProxyPage(QWidget):
                 self._group_hint.setText(tr("Import a profile first, then connect."))
         elif not self._groups:
             self._services.proxy.refresh()
+        self._update_detail()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        slider = getattr(self, "_node_list", None)
+        if slider is not None:
+            width = max(300, min(342, int(self.width() * 0.44)))
+            if slider.width() != width:
+                slider.setFixedWidth(width)
+        super().resizeEvent(event)

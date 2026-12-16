@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
 
 from mihomo_lite.models.app_state import ConnectionState
 from mihomo_lite.system.paths import resource_path
@@ -60,6 +60,31 @@ def app_icon() -> QIcon:
     for size in (16, 24, 32, 48, 64, 128, 256):
         icon.addPixmap(_pixmap(size, ConnectionState.STOPPED, badge=False))
     return icon
+
+
+def selection_check_icon(size: int = 16) -> QIcon:
+    """Small white/blue check used in addition to a blue selection fill."""
+    scale = 2
+    canvas = size * scale
+    pixmap = QPixmap(canvas, canvas)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QPen(QColor("#007aff"), 2 * scale))
+    painter.setBrush(QColor("#ffffff"))
+    painter.drawEllipse(QRectF(2 * scale, 2 * scale, canvas - 4 * scale, canvas - 4 * scale))
+    pen = QPen(QColor("#007aff"), 2.4 * scale)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.drawPolyline(
+        [QPointF(canvas * 0.28, canvas * 0.52),
+         QPointF(canvas * 0.44, canvas * 0.68),
+         QPointF(canvas * 0.74, canvas * 0.34)]
+    )
+    painter.end()
+    pixmap.setDevicePixelRatio(scale)
+    return QIcon(pixmap)
 
 
 def tray_icon(state: ConnectionState) -> QIcon:
