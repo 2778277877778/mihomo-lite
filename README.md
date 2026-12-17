@@ -77,6 +77,7 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
   cards, group chips and proxy nodes; traffic/latency charts interpolate smoothly and the
   all-nodes latency test runs up to 64 probes concurrently
 - Dashboard summary tiles visualize the profile, current node, latency ring and public/LAN IP;
+  latency sampling refreshes every 5 s while the app is in front and every 15 s in the background
   the Proxies page uses the same master-detail layout as Profiles, with card rows and a node
   detail panel
 - MyFinder-inspired neutral UI: flat iOS-like surfaces, blue accent, semantic status colours and
@@ -237,7 +238,8 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
   内含 pinned Mihomo 内核、wintun.dll 与 GPL 许可证；
 - 导航、出站模式、配置卡片、策略组和节点列表的选中态在蓝色填充外增加勾选标记；流量/延迟图表
   使用平滑插值动画，全部节点测速最多 64 路并发；
-- 首页用图形化卡片展示配置、当前节点、延迟环和公网/局域网 IP；代理页采用与配置页一致的
+- 首页用图形化卡片展示配置、当前节点、延迟环和公网/局域网 IP；延迟采样在台前每 5 秒刷新、
+  后台每 15 秒刷新；代理页采用与配置页一致的
   主从布局（卡片节点列表 + 节点详情面板）；
 - 参考 MyFinder 的扁平 iOS 风格：中性黑白灰表面、蓝色主操作、语义状态色，以及
   “配置列表 + 详情面板”的主从式配置页

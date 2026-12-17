@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QFrame,
     QGridLayout,
@@ -41,6 +42,8 @@ class DashboardPage(QWidget):
         self._usage_text = "-"
         self._public_ip: str | None = None
         self._ip_busy = False
+        self._watched_window: QWidget | None = None
+        self._app_state_connected = False
         self._build()
 
         services.connection.state_changed.connect(self._on_state)
@@ -58,11 +61,13 @@ class DashboardPage(QWidget):
         self._uptime_timer.timeout.connect(self._refresh_uptime)
         self._uptime_timer.start()
 
-        # Periodic latency/jitter sampling for the node shown on the dashboard.
+        # Latency/jitter sampling: 5 s while the app is in front, 15 s in the
+        # background. The timer interval is adjusted on window/app state changes.
         self._delay_timer = QTimer(self)
-        self._delay_timer.setInterval(20000)
+        self._delay_timer.setInterval(self._probe_interval_ms())
         self._delay_timer.timeout.connect(self._probe_current_node)
         self._delay_timer.start()
+        QTimer.singleShot(0, self._watch_window_state)
         QTimer.singleShot(3000, self._probe_current_node)
 
         self._public_ip: str | None = None
@@ -74,6 +79,51 @@ class DashboardPage(QWidget):
 
         self._on_state(services.connection.state)
         self._refresh_session()
+
+    # -- latency probe cadence --------------------------------------------
+    def _probe_interval_ms(self) -> int:
+        window = self.window()
+        app = QApplication.instance()
+        foreground = bool(
+            window is not None
+            and window.isVisible()
+            and not window.isMinimized()
+            and app is not None
+            and app.applicationState() == Qt.ApplicationState.ApplicationActive
+        )
+        return 5000 if foreground else 15000
+
+    def _watch_window_state(self) -> None:
+        app = QApplication.instance()
+        if app is not None and not self._app_state_connected:
+            app.applicationStateChanged.connect(self._on_app_state_changed)
+            self._app_state_connected = True
+        window = self.window()
+        if window is not None and window is not self._watched_window:
+            window.installEventFilter(self)
+            self._watched_window = window
+        self._update_probe_interval()
+
+    def _on_app_state_changed(self, _state: object) -> None:
+        self._update_probe_interval()
+
+    def _update_probe_interval(self) -> None:
+        interval = self._probe_interval_ms()
+        if self._delay_timer.interval() != interval:
+            self._delay_timer.setInterval(interval)
+            if self._delay_timer.isActive():
+                self._delay_timer.start(interval)
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt naming
+        if obj is self._watched_window and event.type() in (
+            QEvent.Type.WindowActivate,
+            QEvent.Type.WindowDeactivate,
+            QEvent.Type.Show,
+            QEvent.Type.Hide,
+            QEvent.Type.WindowStateChange,
+        ):
+            self._update_probe_interval()
+        return super().eventFilter(obj, event)
 
     # -- construction ------------------------------------------------------
     def _build(self) -> None:
