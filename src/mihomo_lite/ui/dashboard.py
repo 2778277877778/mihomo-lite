@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import time
+from collections import deque
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QApplication,
-    QButtonGroup,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
-    QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -23,12 +22,16 @@ from mihomo_lite.core.services import Services
 from mihomo_lite.core.traffic_monitor import TrafficSample, human_bytes
 from mihomo_lite.i18n import tr
 from mihomo_lite.models.app_state import ConnectionState
-from mihomo_lite.ui.icon import selection_check_icon
+from mihomo_lite.ui.components.animated_number import AnimatedNumber
+from mihomo_lite.ui.components.connection_orb import ConnectionOrb
+from mihomo_lite.ui.components.latency_badge import LatencyBadge
+from mihomo_lite.ui.components.panel import GlassButton, GlassPanel
+from mihomo_lite.ui.components.region_badge import RegionBadge
+from mihomo_lite.ui.components.speed_indicator import SpeedIndicator
+from mihomo_lite.ui.region import pretty_node_name, region_info
 from mihomo_lite.ui.widgets.elided import ElidedLabel
-from mihomo_lite.ui.widgets.latency_chart import LatencyChart
-from mihomo_lite.ui.widgets.ring import LatencyRing
 from mihomo_lite.ui.widgets.status import StatusPill
-from mihomo_lite.ui.widgets.toggle import ToggleSwitch
+from mihomo_lite.ui.widgets.traffic_chart import TrafficChart
 from mihomo_lite.utils.net import local_ip
 
 
@@ -44,6 +47,8 @@ class DashboardPage(QWidget):
         self._ip_busy = False
         self._watched_window: QWidget | None = None
         self._app_state_connected = False
+        self._fallback_samples: deque[tuple[int, int]] = deque(maxlen=60)
+        self._has_stats = getattr(services, "stats", None) is not None
         self._build()
 
         services.connection.state_changed.connect(self._on_state)
@@ -55,6 +60,9 @@ class DashboardPage(QWidget):
         services.connection.state_changed.connect(self._on_mode_state)
         services.profiles.profiles_changed.connect(self._refresh_session)
         services.profiles.active_changed.connect(lambda _p: self._refresh_session())
+        stats = getattr(services, "stats", None)
+        if stats is not None:
+            stats.updated.connect(self._on_stats)
 
         self._uptime_timer = QTimer(self)
         self._uptime_timer.setInterval(1000)
@@ -70,8 +78,6 @@ class DashboardPage(QWidget):
         QTimer.singleShot(0, self._watch_window_state)
         QTimer.singleShot(3000, self._probe_current_node)
 
-        self._public_ip: str | None = None
-        self._ip_busy = False
         self._ip_timer = QTimer(self)
         self._ip_timer.setInterval(60000)
         self._ip_timer.timeout.connect(self._check_public_ip)
@@ -79,6 +85,11 @@ class DashboardPage(QWidget):
 
         self._on_state(services.connection.state)
         self._refresh_session()
+        if stats is not None:
+            self._on_stats(stats.snapshot)
+        mode = getattr(services.proxy, "mode", "")
+        if mode:
+            self._sync_mode(mode)
 
     # -- latency probe cadence --------------------------------------------
     def _probe_interval_ms(self) -> int:
@@ -128,218 +139,288 @@ class DashboardPage(QWidget):
     # -- construction ------------------------------------------------------
     def _build(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(24, 16, 24, 16)
-        root.setSpacing(10)
+        root.setContentsMargins(26, 10, 26, 16)
+        root.setSpacing(12)
 
+        # Header -----------------------------------------------------------
         header = QHBoxLayout()
+        header.setSpacing(12)
         titles = QVBoxLayout()
+        titles.setSpacing(3)
         title = QLabel("Dashboard")
         title.setObjectName("PageTitle")
-        subtitle = QLabel("Start, stop and watch your traffic.")
+        subtitle = QLabel("Your private route at a glance.")
         subtitle.setObjectName("PageSubtitle")
         subtitle.setWordWrap(True)
         titles.addWidget(title)
         titles.addWidget(subtitle)
         header.addLayout(titles, 1)
-        header.addStretch(1)
+        self._ip_button = GlassButton("Check IP", variant="quiet", tooltip="Check the public IP seen by websites")
+        self._ip_button.setObjectName("QuietButton")
+        self._ip_button.setMinimumWidth(96)
+        self._ip_button.clicked.connect(self._on_ip_button)
+        self._ip_button.setEnabled(False)
+        header.addWidget(self._ip_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self._pill = StatusPill()
-        header.addWidget(self._pill, 0)
+        header.addWidget(self._pill, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(header)
 
-        root.addWidget(self._build_connection_card())
-        root.addWidget(self._build_mode_bar())
-        root.addWidget(self._build_details_card())
-        root.addWidget(self._build_latency_card(), 1)
+        # Main grid --------------------------------------------------------
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(12)
+        self._hero = self._build_hero()
+        grid.addWidget(self._hero, 0, 0)
+        grid.addLayout(self._build_right_column(), 0, 1)
+        grid.addWidget(self._build_stats_strip(), 1, 0, 1, 2)
+        grid.setColumnStretch(0, 42)
+        grid.setColumnStretch(1, 58)
+        grid.setRowStretch(0, 1)
+        grid.setRowMinimumHeight(0, 360)
+        root.addLayout(grid, 1)
 
-    def _build_connection_card(self) -> QWidget:
-        card = QFrame()
-        card.setObjectName("HeroCard")
-        layout = QHBoxLayout(card)
-        layout.setContentsMargins(22, 20, 22, 20)
-        layout.setSpacing(18)
+    def _build_hero(self) -> GlassPanel:
+        hero = GlassPanel(
+            self,
+            tone="hero",
+            radius=26,
+            padding=(22, 18, 22, 22),
+            accent="blue",
+            glow=True,
+            object_name="HeroPanel",
+        )
+        layout = hero.layout()
+        layout.setSpacing(5)
 
-        self._switch = ToggleSwitch(width=64, height=34)
-        self._switch.toggled.connect(self._on_switch)
-        layout.addWidget(self._switch, 0)
+        top = QHBoxLayout()
+        top.setSpacing(8)
+        label = QLabel("CONNECTION")
+        label.setObjectName("MetricLabel")
+        top.addWidget(label)
+        top.addStretch(1)
+        self._mode_chip = QLabel("")
+        self._mode_chip.setObjectName("HeroChip")
+        self._mode_chip.setVisible(False)
+        top.addWidget(self._mode_chip)
+        layout.addLayout(top)
+        layout.addStretch(1)
 
+        self._orb = ConnectionOrb(diameter=236)
+        self._orb.clicked.connect(self._toggle_connection)
+        layout.addWidget(self._orb, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addSpacing(4)
+
+        self._headline = QLabel("Disconnected")
+        self._headline.setObjectName("HeroHeadline")
+        self._headline.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self._headline)
+
+        self._headline_sub = QLabel("Traffic is going straight to the internet.")
+        self._headline_sub.setObjectName("HeroSub")
+        self._headline_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._headline_sub.setWordWrap(True)
+        self._headline_sub.setFixedWidth(360)
+        layout.addWidget(self._headline_sub, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addSpacing(8)
+
+        self._action_button = GlassButton("Connect", variant="primary")
+        self._action_button.setObjectName("HeroButton")
+        self._action_button.setFixedHeight(46)
+        self._action_button.setAccessibleName("Connect or disconnect")
+        self._action_button.clicked.connect(self._toggle_connection)
+        layout.addWidget(self._action_button, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addStretch(1)
+        return hero
+
+    def _build_right_column(self) -> QVBoxLayout:
+        right = QVBoxLayout()
+        right.setSpacing(12)
+
+        speeds = QHBoxLayout()
+        speeds.setSpacing(12)
+        self._download = SpeedIndicator("Download", direction="down", accent_key="blue")
+        self._upload = SpeedIndicator("Upload", direction="up", accent_key="lilac")
+        speeds.addWidget(self._download, 1)
+        speeds.addWidget(self._upload, 1)
+        right.addLayout(speeds)
+
+        chart_panel = GlassPanel(
+            self,
+            tone="panel",
+            radius=22,
+            padding=(18, 13, 18, 10),
+            shadow=True,
+            object_name="ChartPanel",
+        )
+        chart_layout = chart_panel.layout()
+        chart_layout.setSpacing(4)
+        chart_header = QHBoxLayout()
+        chart_header.setSpacing(8)
+        chart_title = QLabel("Live traffic")
+        chart_title.setObjectName("PanelTitle")
+        chart_header.addWidget(chart_title)
+        window_label = QLabel("Last 60 seconds")
+        window_label.setObjectName("PanelHint")
+        chart_header.addWidget(window_label)
+        chart_header.addStretch(1)
+        down_dot = QLabel()
+        down_dot.setObjectName("LegendDotDown")
+        down_dot.setFixedSize(7, 7)
+        chart_header.addWidget(down_dot, 0, Qt.AlignmentFlag.AlignVCenter)
+        down_text = QLabel("Download")
+        down_text.setObjectName("LegendText")
+        chart_header.addWidget(down_text)
+        up_dot = QLabel()
+        up_dot.setObjectName("LegendDotUp")
+        up_dot.setFixedSize(7, 7)
+        chart_header.addWidget(up_dot, 0, Qt.AlignmentFlag.AlignVCenter)
+        up_text = QLabel("Upload")
+        up_text.setObjectName("LegendText")
+        chart_header.addWidget(up_text)
+        chart_layout.addLayout(chart_header)
+        self._chart = TrafficChart(self, compact=True, max_samples=60)
+        self._chart.setMinimumHeight(150)
+        chart_layout.addWidget(self._chart, 1)
+        right.addWidget(chart_panel, 1)
+        return right
+
+    def _stat_column(
+        self,
+        label: str,
+        value: QWidget,
+        sub: QWidget,
+        *,
+        badge: QWidget | None = None,
+    ) -> QWidget:
+        column = QWidget()
+        column.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        outer = QHBoxLayout(column)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(10)
+        if badge is not None:
+            outer.addWidget(badge, 0, Qt.AlignmentFlag.AlignVCenter)
         texts = QVBoxLayout()
         texts.setSpacing(2)
-        self._headline = QLabel("Disconnected")
-        self._headline.setObjectName("Metric")
-        self._headline_sub = QLabel("No configuration is active yet.")
-        self._headline_sub.setObjectName("Hint")
-        texts.addWidget(self._headline)
-        texts.addWidget(self._headline_sub)
-        layout.addLayout(texts)
-        layout.addStretch(1)
-
-        self._action_button = QPushButton("Connect")
-        self._action_button.setObjectName("Primary")
-        self._action_button.setMinimumWidth(120)
-        self._action_button.clicked.connect(self._toggle_connection)
-        layout.addWidget(self._action_button)
-        return card
-
-    def _build_mode_bar(self) -> QWidget:
-        bar = QFrame()
-        bar.setObjectName("ModeBar")
-        layout = QHBoxLayout(bar)
-        layout.setContentsMargins(12, 6, 12, 6)
-        layout.setSpacing(10)
-        heading = QLabel("Outbound mode")
-        heading.setObjectName("Hint")
-        layout.addWidget(heading)
-
-        segment = QFrame()
-        segment.setObjectName("Segmented")
-        segment_layout = QHBoxLayout(segment)
-        segment_layout.setContentsMargins(3, 3, 3, 3)
-        segment_layout.setSpacing(2)
-        self._mode_buttons: dict[str, QPushButton] = {}
-        self._mode_group = QButtonGroup(self)
-        self._mode_group.setExclusive(True)
-        for label, mode in (("Rule", "rule"), ("Global", "global"), ("Direct", "direct")):
-            button = QPushButton(label)
-            button.setObjectName("Segment")
-            button.setCheckable(True)
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setMinimumWidth(74)
-            button.setIconSize(QSize(14, 14))
-            button.toggled.connect(
-                lambda checked, b=button: b.setIcon(
-                    selection_check_icon(14) if checked else QIcon()
-                )
-            )
-            button.setEnabled(False)
-            self._mode_group.addButton(button)
-            self._mode_buttons[mode] = button
-            segment_layout.addWidget(button)
-            button.clicked.connect(lambda _checked=False, m=mode: self._set_mode(m))
-        layout.addWidget(segment)
-        layout.addStretch(1)
-        self._ip_button = QPushButton("Check IP")
-        self._ip_button.setObjectName("Chip")
-        self._ip_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._ip_button.setMinimumWidth(84)
-        self._ip_button.setEnabled(False)
-        self._ip_button.clicked.connect(self._on_ip_button)
-        layout.addWidget(self._ip_button)
-        return bar
-
-    def _info_tile(
-        self, title: str, badge: str, tone: str = "blue", *, ring: bool = False
-    ) -> tuple[QFrame, ElidedLabel, ElidedLabel, LatencyRing | None]:
-        tile = QFrame()
-        tile.setObjectName("InfoTile")
-        tile.setMinimumHeight(72)
-        layout = QHBoxLayout(tile)
-        layout.setContentsMargins(12, 8, 12, 8)
-        layout.setSpacing(10)
-        icon = QLabel(badge)
-        icon.setObjectName("InfoBadge")
-        icon.setProperty("tone", tone)
-        icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon.setFixedSize(32, 32)
-        layout.addWidget(icon, 0, Qt.AlignmentFlag.AlignVCenter)
-        texts = QVBoxLayout()
-        texts.setSpacing(1)
-        label = QLabel(title.upper())
-        label.setObjectName("MetricLabel")
-        value = ElidedLabel("-")
-        value.setObjectName("InfoValue")
-        sub = ElidedLabel("")
-        sub.setObjectName("InfoSub")
-        texts.addWidget(label)
+        caption = QLabel(label.upper())
+        caption.setObjectName("MetricLabel")
+        texts.addWidget(caption)
         texts.addWidget(value)
         texts.addWidget(sub)
-        layout.addLayout(texts, 1)
-        latency_ring = None
-        if ring:
-            latency_ring = LatencyRing(size=48, parent=self)
-            layout.addWidget(
-                latency_ring,
-                0,
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            )
-        return tile, value, sub, latency_ring
+        outer.addLayout(texts, 1)
+        return column
 
-    def _build_details_card(self) -> QWidget:
-        grid = QWidget()
-        layout = QGridLayout(grid)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setHorizontalSpacing(10)
-        layout.setVerticalSpacing(8)
+    def _separator(self) -> QFrame:
+        line = QFrame()
+        line.setObjectName("StatDivider")
+        line.setFixedWidth(1)
+        return line
 
-        profile_tile, self._profile_value, self._profile_sub, _ = self._info_tile(
-            "Profile", "P", "blue"
+    def _build_stats_strip(self) -> GlassPanel:
+        strip = GlassPanel(
+            self,
+            tone="panel",
+            radius=22,
+            padding=(20, 13, 20, 13),
+            shadow=True,
+            object_name="StatsStrip",
         )
-        node_tile, self._node_value, self._node_sub, _ = self._info_tile(
-            "Current node", "N", "green"
-        )
-        latency_tile, self._latency_value, self._latency_sub, self._latency_ring = (
-            self._info_tile("Latency", "ms", "amber", ring=True)
-        )
-        ip_tile, self._ip_value, self._ip_sub, _ = self._info_tile(
-            "IP address", "IP", "teal"
-        )
-        layout.addWidget(profile_tile, 0, 0)
-        layout.addWidget(node_tile, 0, 1)
-        layout.addWidget(latency_tile, 1, 0)
-        layout.addWidget(ip_tile, 1, 1)
-        layout.setColumnStretch(0, 1)
-        layout.setColumnStretch(1, 1)
-        return grid
+        layout = strip.layout()
+        layout.setSpacing(0)
+        row = QHBoxLayout()
+        row.setSpacing(16)
 
-    def _build_latency_card(self) -> QWidget:
-        card = QFrame()
-        card.setObjectName("Card")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(16, 10, 16, 10)
-        layout.setSpacing(6)
-        header = QHBoxLayout()
-        title = QLabel("Latency fluctuation (current node)")
-        title.setObjectName("MetricLabel")
-        header.addWidget(title)
-        header.addStretch(1)
-        layout.addLayout(header)
-        self._latency_chart = LatencyChart(self)
-        layout.addWidget(self._latency_chart)
-        return card
+        self._region_badge = RegionBadge("NET", size=38)
+        self._node_value = ElidedLabel("Not connected")
+        self._node_value.setObjectName("StatValue")
+        self._node_sub = ElidedLabel("Connect to load nodes")
+        self._node_sub.setObjectName("StatSub")
+        node_col = self._stat_column("Current node", self._node_value, self._node_sub, badge=self._region_badge)
+        row.addWidget(node_col, 5)
+
+        row.addWidget(self._separator(), 0)
+
+        self._latency_badge = LatencyBadge()
+        self._latency_badge.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        self._latency_sub = ElidedLabel("No probe yet")
+        self._latency_sub.setObjectName("StatSub")
+        latency_col = self._stat_column("Latency", self._latency_badge, self._latency_sub)
+        row.addWidget(latency_col, 3)
+
+        row.addWidget(self._separator(), 0)
+
+        self._uptime_value = QLabel("—")
+        self._uptime_value.setObjectName("StatValue")
+        self._uptime_sub = QLabel("Session duration")
+        self._uptime_sub.setObjectName("StatSub")
+        uptime_col = self._stat_column("Connected for", self._uptime_value, self._uptime_sub)
+        row.addWidget(uptime_col, 3)
+
+        row.addWidget(self._separator(), 0)
+
+        self._today_value = AnimatedNumber("0 B", self, formatter=human_bytes)
+        self._today_value.setObjectName("StatValue")
+        self._today_sub = QLabel("↓ 0 B · ↑ 0 B")
+        self._today_sub.setObjectName("StatSub")
+        today_col = self._stat_column("Today", self._today_value, self._today_sub)
+        row.addWidget(today_col, 4)
+
+        layout.addLayout(row)
+        return strip
+
+    # -- layout responsiveness --------------------------------------------
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        super().resizeEvent(event)
+        self._fit_orb()
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        super().showEvent(event)
+        QTimer.singleShot(0, self._fit_orb)
+
+    def _fit_orb(self) -> None:
+        orb = getattr(self, "_orb", None)
+        hero = getattr(self, "_hero", None)
+        if orb is None or hero is None or hero.width() <= 0:
+            return
+        by_width = hero.width() - 108
+        by_height = hero.height() - 214
+        target = int(min(262, max(176, min(by_width, by_height))))
+        orb.set_diameter(target)
 
     # -- behaviour ---------------------------------------------------------
     def _toggle_connection(self) -> None:
         state = self._services.connection.state
-        if state in (ConnectionState.CONNECTED, ConnectionState.STARTING):
+        if state.is_busy:
+            return
+        if state is ConnectionState.CONNECTED:
             self._services.connection.disconnect()
         else:
             self._services.connection.connect()
 
-    def _on_switch(self, checked: bool) -> None:
-        state = self._services.connection.state
-        if checked and state is not ConnectionState.CONNECTED:
-            self._services.connection.connect()
-        elif not checked and state in (ConnectionState.CONNECTED, ConnectionState.STARTING):
-            self._services.connection.disconnect()
-        # connect() can bail out before changing state (missing profile, elevation
-        # prompt declined); resync the switch so it never lies about the state.
-        self.sync_state()
-
     def sync_state(self) -> None:
         self._on_state(self._services.connection.state)
 
+    def _style_action_button(self, state: ConnectionState) -> None:
+        connected = state is ConnectionState.CONNECTED
+        if self._action_button.property("connected") != connected:
+            self._action_button.setProperty("connected", connected)
+            self._action_button.style().unpolish(self._action_button)
+            self._action_button.style().polish(self._action_button)
+            self._action_button.update()
+
     def _on_state(self, state: ConnectionState) -> None:
         self._pill.set_state(state)
-        self._switch.blockSignals(True)
-        self._switch.setChecked(state is ConnectionState.CONNECTED)
-        self._switch.setEnabled(not state.is_busy)
-        self._switch.blockSignals(False)
-
+        self._orb.set_state(state)
+        self._style_action_button(state)
         self._action_button.setEnabled(not state.is_busy)
-        self._action_button.setText(
-            tr("Disconnect")
-            if state in (ConnectionState.CONNECTED, ConnectionState.STARTING)
-            else tr("Connect")
-        )
+        if state in (ConnectionState.CONNECTED,):
+            self._action_button.setText(tr("Disconnect"))
+        elif state is ConnectionState.STARTING:
+            self._action_button.setText(tr("Connecting…"))
+        elif state is ConnectionState.STOPPING:
+            self._action_button.setText(tr("Disconnecting…"))
+        else:
+            self._action_button.setText(tr("Connect"))
         if state is ConnectionState.STOPPED:
             self._headline.setText(tr("Disconnected"))
             self._headline_sub.setText(tr("Traffic is going straight to the internet."))
@@ -359,27 +440,22 @@ class DashboardPage(QWidget):
 
     def _refresh_session(self) -> None:
         session = self._services.connection.session
-        profile = self._services.profiles.active_profile()
         if session is not None:
-            self._profile_value.setText(session.profile_name)
-            self._profile_sub.setText(f"up {self._uptime_text()} · {self._usage_text}")
-            self._set_ip(self._public_ip or "-", local_ip())
+            self._uptime_value.setText(self._uptime_text())
             self._refresh_current_node()
-        else:
-            self._profile_value.setText(profile.name if profile else tr("none selected"))
-            self._profile_sub.setText("")
-            self._usage_text = "-"
-            self._node_value.setText("-")
-            self._node_sub.setText("")
-            self._latency_value.setText("-")
-            self._latency_sub.setText("")
-            self._latency_ring.set_delay(None)
-            self._latency_chart.clear()
-            self._set_ip(self._public_ip or "-", local_ip())
-
-    def _set_ip(self, public: str, lan: str) -> None:
-        self._ip_value.setText(public)
-        self._ip_sub.setText(f"LAN {lan}")
+            return
+        self._usage_text = "-"
+        self._uptime_value.setText("—")
+        self._node_value.setText(tr("Not connected"))
+        self._node_sub.setText(tr("Connect to load nodes"))
+        self._region_badge.set_region("NET")
+        self._latency_badge.set_delay(None)
+        self._latency_sub.setText(tr("No probe yet"))
+        self._chart.clear()
+        self._fallback_samples.clear()
+        if not self._has_stats:
+            self._today_value.set_value(0, human_bytes)
+            self._today_sub.setText("↓ 0 B · ↑ 0 B")
 
     def _current_group(self):
         for group in self._services.proxy.groups:
@@ -391,33 +467,42 @@ class DashboardPage(QWidget):
         return None
 
     def _refresh_current_node(self) -> None:
+        if self._services.connection.session is None:
+            return
         group = self._current_group()
         if group is None:
-            self._node_value.setText("-")
-            self._node_sub.setText("")
-            self._latency_value.setText("-")
-            self._latency_sub.setText("")
-            self._latency_ring.set_delay(None)
-            self._latency_chart.clear()
+            self._node_value.setText(tr("Waiting for nodes…"))
+            self._node_sub.setText(tr("The core has not reported a selection yet"))
+            self._region_badge.set_region("NET")
+            self._latency_badge.set_delay(None)
+            self._latency_sub.setText(tr("Waiting for a node"))
             return
-        self._node_value.setText(group.now)
-        self._node_sub.setText(group.name)
-        stats = self._services.proxy.stats.get(group.now, {})
-        delay = stats.get("delay")
-        jitter = stats.get("jitter", 0)
-        if delay is None:
-            self._latency_value.setText("-")
-            self._latency_sub.setText("")
-        elif delay <= 0:
-            self._latency_value.setText(tr("timeout"))
-            self._latency_sub.setText("")
+        node = str(group.now)
+        region = region_info(node)
+        self._region_badge.set_region(region.code)
+        self._node_value.setText(pretty_node_name(node))
+        self._node_value.setToolTip(node)
+        if region.name:
+            self._node_sub.setText(f"{region.name} · {group.name}")
         else:
-            self._latency_value.setText(f"{delay} ms")
-            self._latency_sub.setText(f"Jitter: {jitter} ms" if jitter else "")
-        self._latency_ring.set_delay(delay)
-        self._latency_chart.set_series(
-            list(stats.get("history", [])), int(jitter or 0)
-        )
+            self._node_sub.setText(group.name)
+        stats = self._services.proxy.stats.get(node, {})
+        delay = stats.get("delay")
+        jitter = int(stats.get("jitter", 0) or 0)
+        average = stats.get("average")
+        self._latency_badge.set_delay(delay)
+        if delay is None:
+            self._latency_sub.setText(
+                tr("Measuring…") if self._services.connection.is_connected else tr("No probe yet")
+            )
+        elif delay <= 0:
+            self._latency_sub.setText(tr("Last probe timed out"))
+        elif jitter:
+            self._latency_sub.setText(tr("Jitter ±{value} ms").format(value=jitter))
+        elif average:
+            self._latency_sub.setText(tr("Average {value} ms").format(value=int(average)))
+        else:
+            self._latency_sub.setText(tr("Latest probe"))
 
     def _on_node_stats(self, _stats: object) -> None:
         self._refresh_current_node()
@@ -435,19 +520,32 @@ class DashboardPage(QWidget):
             address = getattr(result, "address", None)
             if address:
                 self._public_ip = str(address)
-                self._set_ip(self._public_ip, local_ip())
+                self._update_ip_button()
 
         def _failed(_message: str) -> None:
             self._ip_busy = False
+            self._update_ip_button()
 
         self._services.runner.submit(
             net_tools.fetch_public_ip, args=(session.proxy_server,), on_success=_ok, on_error=_failed
         )
 
+    def _update_ip_button(self) -> None:
+        connected = self._services.connection.is_connected and not self._ip_busy
+        self._ip_button.setEnabled(connected)
+        if self._ip_busy:
+            self._ip_button.setText(tr("Checking…"))
+        elif self._public_ip:
+            self._ip_button.setText(f"IP · {self._public_ip}")
+            self._ip_button.setToolTip(f"Public IP: {self._public_ip}  ·  LAN {local_ip()}")
+        else:
+            self._ip_button.setText(tr("Check IP"))
+            self._ip_button.setToolTip(f"LAN {local_ip()}  ·  Click to check the public IP")
+
     def _on_ip_button(self) -> None:
         self._public_ip = None
-        self._ip_value.setText(tr("Checking…"))
-        self._ip_sub.setText(f"LAN {local_ip()}")
+        self._ip_button.setEnabled(False)
+        self._update_ip_button()
         self._check_public_ip()
 
     def _probe_current_node(self) -> None:
@@ -457,43 +555,61 @@ class DashboardPage(QWidget):
         if group is not None and group.now:
             self._services.proxy.test_node_delay(group.now)
 
-    def _set_mode(self, mode: str) -> None:
-        if self._services.connection.is_connected:
-            self._services.proxy.set_mode(mode)
-
     def _sync_mode(self, mode: str) -> None:
-        button = self._mode_buttons.get(mode)
-        if button is not None and not button.isChecked():
-            button.setChecked(True)
+        text = str(mode or "").strip().capitalize()
+        if text:
+            self._mode_chip.setText(tr("{mode} mode").format(mode=tr(text)))
+            self._mode_chip.setVisible(True)
+        else:
+            self._mode_chip.setVisible(False)
 
     def _on_mode_state(self, state: ConnectionState) -> None:
-        for button in self._mode_buttons.values():
-            button.setEnabled(state is ConnectionState.CONNECTED)
-        self._ip_button.setEnabled(state is ConnectionState.CONNECTED)
+        self._ip_busy = False
+        self._update_ip_button()
         if state is ConnectionState.CONNECTED:
             self._services.proxy.refresh()
             self._services.proxy.load_config()
             QTimer.singleShot(1500, self._check_public_ip)
         elif state in (ConnectionState.STOPPED, ConnectionState.ERROR):
             self._public_ip = None
-            self._set_ip("-", local_ip())
+            self._update_ip_button()
+        self._sync_mode(getattr(self._services.proxy, "mode", ""))
 
+    # -- live data ---------------------------------------------------------
     def _on_traffic(self, sample: TrafficSample) -> None:
         self._last_sample = sample
+        self._download.set_speed(sample.down)
+        self._upload.set_speed(sample.up)
+        self._fallback_samples.append((int(sample.down), int(sample.up)))
+        if not self._has_stats:
+            self._chart.set_samples(tuple(self._fallback_samples))
+            total = int(sample.down_total) + int(sample.up_total)
+            self._today_value.set_value(float(total), human_bytes)
+            self._today_sub.setText(f"↓ {human_bytes(sample.down_total)} · ↑ {human_bytes(sample.up_total)}")
         if self._services.connection.session is not None:
             total = sample.down_total + sample.up_total
             self._usage_text = human_bytes(total)
-            self._profile_sub.setText(f"up {self._uptime_text()} · {self._usage_text}")
+
+    def _on_stats(self, snapshot: object) -> None:
+        samples = tuple(getattr(snapshot, "samples", ()) or ())
+        if samples:
+            self._chart.set_samples(samples)
+        today_down = int(getattr(snapshot, "today_down", 0) or 0)
+        today_up = int(getattr(snapshot, "today_up", 0) or 0)
+        self._today_value.set_value(float(today_down + today_up), human_bytes)
+        self._today_sub.setText(f"↓ {human_bytes(today_down)} · ↑ {human_bytes(today_up)}")
 
     def _uptime_text(self) -> str:
         session = self._services.connection.session
         if session is None:
-            return "-"
+            return "—"
         seconds = max(0, int(time.time() - session.started_at))
         hours, remainder = divmod(seconds, 3600)
         minutes, seconds = divmod(remainder, 60)
-        return f"{hours}h {minutes:02d}m" if hours else f"{minutes}m {seconds:02d}s"
+        if hours:
+            return f"{hours}h {minutes:02d}m"
+        return f"{minutes:02d}m {seconds:02d}s"
 
     def _refresh_uptime(self) -> None:
         if self._services.connection.session is not None:
-            self._refresh_session()
+            self._uptime_value.setText(self._uptime_text())

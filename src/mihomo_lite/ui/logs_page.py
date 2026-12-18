@@ -12,12 +12,12 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMessageBox,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
 from mihomo_lite.core.services import Services
+from mihomo_lite.ui.components.panel import GlassButton
 from mihomo_lite.ui.widgets.log_view import LogView
 from mihomo_lite.ui.widgets.smooth_scroll import enable_smooth_scroll
 from mihomo_lite.utils.logger import get_ring_buffer
@@ -29,7 +29,7 @@ class LogsPage(QWidget):
         self._services = services
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(24, 18, 24, 18)
+        root.setContentsMargins(26, 10, 26, 16)
         root.setSpacing(16)
 
         header = QHBoxLayout()
@@ -44,13 +44,13 @@ class LogsPage(QWidget):
         header.addLayout(titles, 1)
         header.addStretch(1)
 
-        copy = QPushButton("Copy")
+        copy = GlassButton("Copy", variant="secondary")
         copy.clicked.connect(self._copy)
-        export = QPushButton("Export…")
+        export = GlassButton("Export…", variant="secondary")
         export.clicked.connect(self._export)
-        clear = QPushButton("Clear view")
+        clear = GlassButton("Clear view", variant="secondary")
         clear.clicked.connect(self._clear)
-        open_folder = QPushButton("Open log folder")
+        open_folder = GlassButton("Open log folder", variant="secondary")
         open_folder.clicked.connect(self._open_folder)
         header.addWidget(copy)
         header.addWidget(export)

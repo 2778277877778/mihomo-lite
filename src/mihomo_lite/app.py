@@ -209,8 +209,8 @@ class MihomoLiteApp:
         log.info("application is quitting")
         try:
             self.settings.update(
-                window_width=max(940, self.window.width()),
-                window_height=max(640, self.window.height()),
+                window_width=max(1080, self.window.width()),
+                window_height=max(700, self.window.height()),
             )
         except Exception:  # noqa: BLE001
             pass

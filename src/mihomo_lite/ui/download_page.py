@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QProgressBar,
-    QPushButton,
     QScrollArea,
     QTableWidget,
     QTableWidgetItem,
@@ -35,6 +34,7 @@ from PySide6.QtWidgets import (
 from mihomo_lite.core.traffic_monitor import human_bytes, human_speed
 from mihomo_lite.i18n import tr
 from mihomo_lite.models.app_state import ConnectionState
+from mihomo_lite.ui.components.panel import GlassButton
 from mihomo_lite.ui.widgets.controls import Combo
 from mihomo_lite.ui.widgets.smooth_scroll import enable_smooth_scroll
 
@@ -115,7 +115,7 @@ class DownloadPage(QWidget):
         body = QWidget()
         scroll.setWidget(body)
         root = QVBoxLayout(body)
-        root.setContentsMargins(24, 18, 32, 18)
+        root.setContentsMargins(26, 10, 26, 16)
         root.setSpacing(14)
 
         title = QLabel("Downloads")
@@ -165,7 +165,7 @@ class DownloadPage(QWidget):
         self._target = QLineEdit()
         self._target.setObjectName("DownloadTarget")
         self._target.setPlaceholderText("C:\\Users\\you\\Downloads\\file.zip")
-        self._browse_button = QPushButton("Browse…")
+        self._browse_button = GlassButton("Browse…", variant="secondary")
         self._browse_button.clicked.connect(self._browse)
         grid.addWidget(QLabel("Save to"), 1, 0)
         grid.addWidget(self._target, 1, 1)
@@ -189,7 +189,7 @@ class DownloadPage(QWidget):
         self._node_hint.setObjectName("Hint")
         self._node_hint.setWordWrap(True)
         layout.addWidget(self._node_hint)
-        self._open_settings_button = QPushButton("Open download settings")
+        self._open_settings_button = GlassButton("Open download settings", variant="secondary")
         self._open_settings_button.clicked.connect(self.open_settings_requested.emit)
         layout.addWidget(self._open_settings_button, 0, Qt.AlignmentFlag.AlignLeft)
 
@@ -210,10 +210,9 @@ class DownloadPage(QWidget):
         layout.addWidget(self._message)
 
         buttons = QHBoxLayout()
-        self._start_button = QPushButton("Start download")
-        self._start_button.setObjectName("Primary")
+        self._start_button = GlassButton("Start download", variant="primary")
         self._start_button.clicked.connect(self._start)
-        self._cancel_button = QPushButton("Cancel")
+        self._cancel_button = GlassButton("Cancel", variant="secondary")
         self._cancel_button.clicked.connect(self._cancel)
         buttons.addWidget(self._start_button)
         buttons.addWidget(self._cancel_button)
@@ -241,9 +240,9 @@ class DownloadPage(QWidget):
         layout.addWidget(self._tree)
 
         actions = QHBoxLayout()
-        self._select_all_button = QPushButton("Select all")
+        self._select_all_button = GlassButton("Select all", variant="secondary")
         self._select_all_button.clicked.connect(self._select_all_nodes)
-        self._select_none_button = QPushButton("Select none")
+        self._select_none_button = GlassButton("Select none", variant="secondary")
         self._select_none_button.clicked.connect(self._select_no_nodes)
         actions.addWidget(self._select_all_button)
         actions.addWidget(self._select_none_button)

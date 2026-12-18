@@ -160,10 +160,19 @@ def two_node_catalog() -> list[object]:
 
 
 # -- navigation ------------------------------------------------------------
-def test_downloads_page_sits_right_after_traffic_in_the_sidebar():
+def test_downloads_page_sits_after_profiles_in_the_new_sidebar():
     nav = main_window_module._NAV
-    assert nav[nav.index("Traffic") + 1] == "Downloads"
-    assert len(nav) == 7
+    assert nav == (
+        "Dashboard",
+        "Nodes",
+        "Rules",
+        "Statistics",
+        "Profiles",
+        "Downloads",
+        "Logs",
+        "Settings",
+    )
+    assert nav[nav.index("Profiles") + 1] == "Downloads"
 
 
 # -- DownloadPage -----------------------------------------------------------

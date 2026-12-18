@@ -10,9 +10,15 @@ A liquid-glass Windows client for the [Mihomo](https://github.com/MetaCubeX/miho
 
 ![Dashboard](docs/images/dashboard.png)
 
-| Traffic | Proxies | Light theme |
+| Nodes | Rules | Statistics |
 | --- | --- | --- |
-| ![Traffic](docs/images/traffic.png) | ![Proxies](docs/images/proxies.png) | ![Light](docs/images/dashboard-light.png) |
+| ![Nodes](docs/images/nodes.png) | ![Rules](docs/images/rules.png) | ![Statistics](docs/images/statistics.png) |
+
+| Settings | Profiles | Dark theme |
+| --- | --- | --- |
+| ![Settings](docs/images/settings.png) | ![Profiles](docs/images/profiles.png) | ![Dark theme](docs/images/dashboard-dark.png) |
+
+*Screenshots use a sample profile with locally generated demo metrics in an isolated data directory; the app itself only displays measured values.*
 
 ---
 
@@ -41,19 +47,35 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
 - Windows system proxy handling through the WinINET per-connection API
 - Crash-safe proxy journal: your original proxy setting survives a hard kill; a dead
   leftover loopback proxy is detected and repaired at startup
-- Proxies page with group chips, one-click node switching, a batch latency test across every
-  loaded node, sort-by-latency, and a per-group "Previous node" button that survives restarts
+- **Nodes** page with a wheel-scrollable group rail, painted node cards (region badge,
+  latency tier, active route, jitter), search / "Fastest first" / "Reachable" filters, a
+  detail panel with live latency badge, jitter / average / best, a real latency-history
+  sparkline, "Previous node", speed test and IP check
+- **Rules** page with a Rule / Global / Direct floating switch, proxy-group management
+  (live active policy and a selector combo when connected), a virtualised rule list that
+  stays fast with 9k+ rules, and text / type / "Issues only" filters backed by the rule
+  checker
+- **Statistics** page with live throughput, session peaks, a two-minute live chart and a
+  hoverable 7 / 14 / 30-day history chart. Daily totals, 24 hourly buckets and up to 60
+  archived days are persisted locally; resetting today never rewrites earlier days
+- **Consistent trigger behaviour**: every button has immediate hover/pressed feedback,
+  pointer cursor and Return/Enter activation; Settings rows are full-row targets just like
+  the sidebar (click the label, description or switch), with disabled rows ignored and
+  drag-off cancelled
+- **Design system**: token-driven light/dark themes with generated QSS, layered glass
+  surfaces, a state-aware connection orb, animated numbers, a sliding floating navigation,
+  a cross-fading page stack, full reduced-motion support and the component catalogue in
+  [docs/DESIGN.md](docs/DESIGN.md)
 - Profiles page with glass cards for multiple subscriptions (active/selected badges, compact
   details), background rule checks with per-update caching, and a tray notification when
   minimising to the tray
 - Smoother batch latency testing (coalesced list repaints) and multi-threaded downloads that
   reuse one HTTP connection per node instead of reconnecting for every segment
-- First page opens stay responsive: the Downloads node catalogue and the Settings core/wintun
-  checks load in the background
-- Dashboard shows the current node, latency and jitter, session usage, LAN IP,
-  a live public-IP monitor and a Rule/Global/Direct outbound switch
-- Latency fluctuation chart (last 60 samples, average and jitter)
-- Traffic page: live speeds, session and daily totals, rolling 2-minute chart
+- First page opens stay responsive: pages are created lazily; the Rules list is virtualised
+  and the Settings core/wintun checks load in the background
+- Dashboard centre is a large state-aware connection orb with connect/disconnect, current
+  node and region, live download/upload speeds, a 60-second live traffic chart with hover
+  inspection, latency with jitter, connection duration and today's real traffic
 - Downloads page: ordinary single-threaded downloads are always available
 - Optional accelerated downloads: multi-threaded segmented downloads (4-16 threads, resume,
   retries), plus a multi-node mode that carries segments through loopback listeners pinned to

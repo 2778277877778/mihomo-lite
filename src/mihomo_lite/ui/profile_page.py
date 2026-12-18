@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QMessageBox,
-    QPushButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -26,6 +25,7 @@ from mihomo_lite.core.services import Services
 from mihomo_lite.i18n import tr
 from mihomo_lite.models.app_state import ConnectionState
 from mihomo_lite.models.profile import Profile, ProfileKind
+from mihomo_lite.ui.components.panel import GlassButton, GlassPanel
 from mihomo_lite.ui.widgets.elided import ElidedLabel
 from mihomo_lite.ui.widgets.smooth_scroll import enable_smooth_scroll
 from mihomo_lite.ui.widgets.status import KeyValueRow
@@ -151,32 +151,35 @@ class ProfilePage(QWidget):
 
     def _build(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(24, 18, 24, 18)
-        root.setSpacing(14)
+        root.setContentsMargins(26, 10, 26, 16)
+        root.setSpacing(12)
 
-        header = QVBoxLayout()
+        header = QHBoxLayout()
         header.setSpacing(10)
+        titles = QVBoxLayout()
+        titles.setSpacing(3)
         title = QLabel("Profiles")
         title.setObjectName("PageTitle")
         subtitle = QLabel("Imports stay untouched; a generated copy runs.")
         subtitle.setObjectName("PageSubtitle")
+        subtitle.setWordWrap(True)
+        titles.addWidget(title)
+        titles.addWidget(subtitle)
         self._summary = QLabel("")
         self._summary.setObjectName("Hint")
-        header.addWidget(title)
-        header.addWidget(subtitle)
-        header.addWidget(self._summary)
+        titles.addWidget(self._summary)
+        header.addLayout(titles, 1)
 
         actions = QHBoxLayout()
-        actions.setSpacing(8)
-        actions.addStretch(1)
-        self._update_all_button = QPushButton("Update all")
+        actions.setSpacing(6)
+        self._update_all_button = GlassButton("Update all", variant="secondary")
         self._update_all_button.setToolTip("Refresh every subscription that is due")
         self._update_all_button.clicked.connect(self._update_all)
-        self._import_button = QPushButton("Import YAML…")
+        self._import_button = GlassButton("Import YAML…", variant="secondary")
         self._import_button.clicked.connect(self._import_file)
-        self._subscribe_button = QPushButton("Add subscription…")
+        self._subscribe_button = GlassButton("Add subscription…", variant="secondary")
         self._subscribe_button.clicked.connect(self._add_subscription)
-        self._qr_button = QPushButton("Import QR…")
+        self._qr_button = GlassButton("Import QR…", variant="secondary")
         self._qr_button.clicked.connect(self._import_qr)
         actions.addWidget(self._update_all_button)
         actions.addWidget(self._import_button)
@@ -186,7 +189,7 @@ class ProfilePage(QWidget):
         root.addLayout(header)
 
         split = QHBoxLayout()
-        split.setSpacing(14)
+        split.setSpacing(12)
 
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
@@ -197,25 +200,31 @@ class ProfilePage(QWidget):
         self._cards_layout = QVBoxLayout(self._cards_host)
         self._cards_layout.setContentsMargins(0, 0, 6, 0)
         self._cards_layout.setSpacing(8)
+        self._cards_layout.addStretch(1)
         self._scroll.setWidget(self._cards_host)
         split.addWidget(self._scroll)
 
         detail_column = QVBoxLayout()
-        detail_column.setSpacing(12)
-        details = QFrame()
-        details.setObjectName("Card")
-        details_outer = QVBoxLayout(details)
-        details_outer.setContentsMargins(0, 0, 0, 0)
+        detail_column.setSpacing(10)
+        details = GlassPanel(
+            self,
+            tone="panel",
+            radius=22,
+            padding=(20, 16, 20, 16),
+            shadow=True,
+            object_name="ProfileDetailPanel",
+        )
+        details_outer = details.layout()
         details_outer.setSpacing(0)
         details_scroll = QScrollArea()
         details_scroll.setWidgetResizable(True)
         details_scroll.setFrameShape(QFrame.Shape.NoFrame)
         details_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        details_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        details_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         details_content = QWidget()
         details_layout = QVBoxLayout(details_content)
-        details_layout.setContentsMargins(16, 12, 16, 12)
-        details_layout.setSpacing(6)
+        details_layout.setContentsMargins(0, 0, 0, 0)
+        details_layout.setSpacing(8)
         details_scroll.setWidget(details_content)
         details_outer.addWidget(details_scroll)
         details_title = QLabel("Profile details")
@@ -224,8 +233,7 @@ class ProfilePage(QWidget):
         details_header.setSpacing(6)
         details_header.addWidget(details_title)
         details_header.addStretch(1)
-        self._rename_button = QPushButton(tr("Rename"))
-        self._rename_button.setObjectName("Ghost")
+        self._rename_button = GlassButton(tr("Rename"), variant="ghost")
         self._rename_button.setToolTip(tr("Rename this profile"))
         self._rename_button.clicked.connect(self._rename)
         details_header.addWidget(self._rename_button)
@@ -274,13 +282,12 @@ class ProfilePage(QWidget):
         detail_column.addWidget(details, 1)
 
         actions = QHBoxLayout()
-        self._activate_button = QPushButton("Use this profile")
-        self._activate_button.setObjectName("Primary")
+        actions.setSpacing(8)
+        self._activate_button = GlassButton("Use this profile", variant="primary")
         self._activate_button.clicked.connect(self._activate)
-        self._refresh_button = QPushButton("Update subscription")
+        self._refresh_button = GlassButton("Update subscription", variant="secondary")
         self._refresh_button.clicked.connect(self._refresh)
-        self._delete_button = QPushButton("Delete")
-        self._delete_button.setObjectName("Danger")
+        self._delete_button = GlassButton("Delete", variant="danger")
         self._delete_button.clicked.connect(self._delete)
         actions.addWidget(self._activate_button)
         actions.addWidget(self._refresh_button)
@@ -463,7 +470,18 @@ class ProfilePage(QWidget):
         except Exception as exc:  # noqa: BLE001 - display only
             return f"Rule check unavailable: {exc}"
         analysis = analyze_rules(data)
-        head = f"Rule check: {analysis.summary()}"
+        if analysis.total == 0:
+            summary = tr("No routing rules.")
+        else:
+            parts = [tr("{count} rules").format(count=f"{analysis.total:,}")]
+            if analysis.final_match:
+                parts.append(tr("final {policy}").format(policy=analysis.final_match))
+            if analysis.errors:
+                parts.append(tr("{count} errors").format(count=len(analysis.errors)))
+            if analysis.warnings:
+                parts.append(tr("{count} warnings").format(count=len(analysis.warnings)))
+            summary = " · ".join(parts)
+        head = tr("Rule check: {summary}").format(summary=summary)
         if not analysis.issues:
             return head
         problems = analysis.messages(limit=3)

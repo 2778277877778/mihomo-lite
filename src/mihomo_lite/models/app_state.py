@@ -55,6 +55,7 @@ class AppSettings(BaseModel):
     start_minimized: bool = False
     start_connected: bool = False
     invert_scroll: bool = False
+    reduce_motion: bool = False
     log_level: str = "INFO"
     core_path: str = ""
     mixed_port: int = 0

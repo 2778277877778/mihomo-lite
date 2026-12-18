@@ -6,11 +6,15 @@ from PySide6.QtCore import Property, QEasingCurve, QPropertyAnimation, QRectF, Q
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import QAbstractButton
 
+from mihomo_lite.ui import tokens
+
 
 class ToggleSwitch(QAbstractButton):
     def __init__(self, parent=None, *, width: int = 60, height: int = 34) -> None:
         super().__init__(parent)
         self.setCheckable(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._width = width
         self._height = height
@@ -97,3 +101,10 @@ class ToggleSwitch(QAbstractButton):
         painter.setPen(QPen(QColor(255, 255, 255, 60), 0.8))
         painter.setBrush(knob)
         painter.drawEllipse(knob_rect)
+
+        if self.hasFocus():
+            accent = tokens.accent(tokens.active_theme(), "blue")
+            painter.setPen(QPen(tokens.with_alpha(accent, 210), 1.6))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(track.adjusted(-1.8, -1.8, 1.8, 1.8), radius + 1.8, radius + 1.8)
+        painter.end()

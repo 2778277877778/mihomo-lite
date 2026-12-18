@@ -3,59 +3,62 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 import sys
 from ctypes import wintypes
 
-from PySide6.QtCore import (
-    QEasingCurve,
-    QEvent,
-    QPoint,
-    QRect,
-    QRectF,
-    QSize,
-    Qt,
-    QTimer,
-    QVariantAnimation,
-    Signal,
+from PySide6.QtCore import QEvent, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import (
+    QCloseEvent,
+    QColor,
+    QKeySequence,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QShortcut,
 )
-from PySide6.QtGui import QCloseEvent, QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QPushButton,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from mihomo_lite import __app_name__, __version__, i18n
+from mihomo_lite import __app_name__, i18n
 from mihomo_lite.core.services import Services
 from mihomo_lite.i18n import tr
 from mihomo_lite.models.app_state import ConnectionState
 from mihomo_lite.system import elevation
-from mihomo_lite.ui import glass
+from mihomo_lite.ui import glass, motion, tokens
+from mihomo_lite.ui.components.transition import TransitionContainer
 from mihomo_lite.ui.dashboard import DashboardPage
 from mihomo_lite.ui.download_page import DownloadPage
-from mihomo_lite.ui.icon import app_icon, selection_check_icon
+from mihomo_lite.ui.icon import app_icon
+from mihomo_lite.ui.interaction import install_button_keyboard_filter, polish_button_cursors
 from mihomo_lite.ui.logs_page import LogsPage
+from mihomo_lite.ui.navigation import NAV_ENTRIES, Sidebar
 from mihomo_lite.ui.profile_page import ProfilePage
 from mihomo_lite.ui.proxy_page import ProxyPage
+from mihomo_lite.ui.rules_page import RulesPage
 from mihomo_lite.ui.settings_page import SettingsPage
-from mihomo_lite.ui.theme import load_stylesheet
+from mihomo_lite.ui.theme_provider import ThemeProvider
 from mihomo_lite.ui.traffic_page import TrafficPage
 from mihomo_lite.ui.tray import TrayController
 from mihomo_lite.ui.widgets.toggle import ToggleSwitch
 
 log = logging.getLogger(__name__)
 
-_NAV = ("Dashboard", "Traffic", "Downloads", "Proxies", "Profiles", "Settings", "Logs")
+#: Labels in sidebar order.  Kept as a module constant because UI tests and
+#: older integrations index it directly; the real source of truth is
+#: :data:`mihomo_lite.ui.navigation.NAV_ENTRIES`.
+_NAV = tuple(entry.label for entry in NAV_ENTRIES)
+
 _HT = {
     "client": 1,
     "caption": 2,
@@ -70,14 +73,24 @@ _HT = {
 }
 _WM_NCHITTEST = 0x0084
 _RESIZE_BORDER = 7
+_MIN_WIDTH = 1080
+_MIN_HEIGHT = 700
+_PREFERRED_WIDTH = 1240
+_PREFERRED_HEIGHT = 820
 
 
 class Shell(QWidget):
-    """Rounded, clipped surface that paints the aurora behind everything."""
+    """Rounded, clipped surface that paints the ambient backdrop."""
 
     def __init__(self, backdrop: glass.AuroraBackdrop, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._backdrop = backdrop
+        self._ambient = False
+
+    def set_ambient(self, active: bool) -> None:
+        if active != self._ambient:
+            self._ambient = active
+            self.update()
 
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
         painter = QPainter(self)
@@ -88,12 +101,15 @@ class Shell(QWidget):
         path.addRoundedRect(rect, self._backdrop.radius, self._backdrop.radius)
         painter.save()
         painter.setClipPath(path)
-        self._backdrop.paint(painter, rect)
+        self._backdrop.paint(painter, rect, animate=self._ambient)
         painter.restore()
 
+        theme = tokens.active_theme()
+        border = QColor(255, 255, 255, 40) if theme == "dark" else QColor(255, 255, 255, 220)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 34), 1.0))
+        painter.setPen(QPen(border, 1.0))
         painter.drawPath(path)
+        painter.end()
 
 
 class TitleBar(QWidget):
@@ -102,9 +118,10 @@ class TitleBar(QWidget):
         self._window = window
         self.setObjectName("TitleBar")
         self.setFixedHeight(46)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(18, 6, 10, 0)
+        layout.setContentsMargins(22, 6, 12, 0)
         layout.setSpacing(8)
 
         dot = QLabel("●")
@@ -114,20 +131,29 @@ class TitleBar(QWidget):
         layout.addWidget(dot)
         layout.addWidget(title)
         layout.addSpacing(6)
+
+        divider = QFrame()
+        divider.setObjectName("TitleDivider")
+        divider.setFixedSize(1, 12)
+        layout.addWidget(divider)
+        layout.addSpacing(2)
+
+        self._status_dot = QLabel()
+        self._status_dot.setObjectName("TitleStatusDot")
+        self._status_dot.setFixedSize(6, 6)
+        layout.addWidget(self._status_dot, 0, Qt.AlignmentFlag.AlignVCenter)
         self.status = QLabel("")
         self.status.setObjectName("TitleStatus")
         layout.addWidget(self.status)
         layout.addStretch(1)
 
-        self._min = self._button("–", "WinButton", self._window.showMinimized)
-        self._max = self._button("□", "WinButton", self._window.toggle_maximised)
+        self._min = self._button("–", "WinButton", self._window.showMinimized, "Minimise")
+        self._max = self._button("□", "WinButton", self._window.toggle_maximised, "Maximise")
         # Go through closeEvent so the "close to the tray" setting is honoured.
-        self._close = self._button("✕", "WinClose", self._window.close)
+        self._close = self._button("✕", "WinClose", self._window.close, "Close")
         for button in (self._min, self._max, self._close):
             layout.addWidget(button)
 
-        # On Windows the native hit test handles dragging; elsewhere fall back
-        # to a manual drag so the frameless window is still usable.
         self._drag_offset = None
         if sys.platform != "win32":
             self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
@@ -147,55 +173,27 @@ class TitleBar(QWidget):
         if sys.platform != "win32":
             self._window.toggle_maximised()
 
-    def _button(self, text: str, name: str, slot) -> QPushButton:
+    def _button(self, text: str, name: str, slot, label: str) -> QPushButton:
         button = QPushButton(text)
         button.setObjectName(name)
-        button.setFixedSize(36, 27)
+        button.setFixedSize(34, 27)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        button.setAccessibleName(label)
+        button.setToolTip(label)
         button.clicked.connect(slot)
         return button
 
     def set_state(self, state: ConnectionState) -> None:
         self.status.setText(state.label)
-        self.status.setProperty("state", state.value)
-        self.status.style().unpolish(self.status)
-        self.status.style().polish(self.status)
-
-
-class _PageFadeOverlay(QWidget):
-    """Cheap cross-fade: paints one old-page snapshot instead of effect-rendering the page."""
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._pixmap = QPixmap()
-        self._opacity = 0.0
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.hide()
-
-    def set_snapshot(self, pixmap: QPixmap) -> None:
-        self._pixmap = pixmap
-        self._opacity = 1.0
-        self.update()
-
-    def set_opacity(self, value: float) -> None:
-        self._opacity = max(0.0, min(1.0, float(value)))
-        self.update()
-
-    def clear(self) -> None:
-        self._pixmap = QPixmap()
-        self._opacity = 0.0
-        self.hide()
-        self.update()
-
-    def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
-        if self._pixmap.isNull() or self._opacity <= 0.0:
-            return
-        painter = QPainter(self)
-        painter.setOpacity(self._opacity)
-        painter.drawPixmap(self.rect(), self._pixmap)
-        painter.end()
+        if self.status.property("state") != state.value:
+            self.status.setProperty("state", state.value)
+            self._status_dot.setProperty("state", state.value)
+            for widget in (self.status, self._status_dot):
+                widget.style().unpolish(widget)
+                widget.style().polish(widget)
+            self._status_dot.style().unpolish(self._status_dot)
+            self._status_dot.style().polish(self._status_dot)
 
 
 class MainWindow(QMainWindow):
@@ -207,27 +205,53 @@ class MainWindow(QMainWindow):
         self._tray = tray
         self._force_quit = False
         self._minimize_notified = False
-        self._backdrop = glass.AuroraBackdrop(services.settings.current.theme)
+        settings = services.settings.current
+        motion.set_reduced_motion(bool(getattr(settings, "reduce_motion", False)))
+        self._theme_provider = ThemeProvider(settings.theme, self)
+        self._backdrop = glass.AuroraBackdrop(settings.theme)
+        self._ambient_phase = 0.0
+        self._ambient_timer = QTimer(self)
+        self._ambient_timer.timeout.connect(self._tick_ambient)
 
         self.setWindowTitle(__app_name__)
         self.setWindowIcon(app_icon())
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setMouseTracking(True)
-        self.setMinimumSize(QSize(940, 640))
+        self.setMinimumSize(QSize(_MIN_WIDTH, _MIN_HEIGHT))
+        target_width = max(_PREFERRED_WIDTH, settings.window_width)
+        target_height = max(_PREFERRED_HEIGHT, settings.window_height)
+        app = QApplication.instance()
+        screen = app.primaryScreen() if app is not None else None
+        if screen is not None:
+            available = screen.availableGeometry()
+            # A 1240×820 preference must still fit a 1366×768 laptop or a
+            # scaled 1080p desktop once the taskbar is accounted for.
+            target_width = min(target_width, max(_MIN_WIDTH, available.width() - 32))
+            target_height = min(target_height, max(_MIN_HEIGHT, available.height() - 48))
+        self.resize(target_width, target_height)
+        if screen is not None:
+            frame = self.frameGeometry()
+            frame.moveCenter(screen.availableGeometry().center())
+            self.move(frame.topLeft())
 
-        settings = services.settings.current
-        self.resize(settings.window_width, settings.window_height)
-
-        self._fade_overlay = _PageFadeOverlay(self)
-        self._fade_animation: QVariantAnimation | None = None
         self._prewarm_queue: list[int] = []
         self._prewarm_started = False
         self._build()
         self._wire()
+        self._install_shortcuts()
+        # Return/Enter should activate a focused button just like the sidebar's
+        # keyboard navigation; plain QPushButtons only handle Space natively.
+        self._button_keys = install_button_keyboard_filter(self)
+        self.installEventFilter(self)
+        app = QApplication.instance()
+        if app is not None and hasattr(app, "applicationStateChanged"):
+            app.applicationStateChanged.connect(lambda _state: self._sync_ambient_timer())
         self.apply_theme(settings.theme)
         glass.set_window_attributes(self, dark=settings.theme == "dark")
         self._status_label.setText(services.connection.state.label)
+        self._titlebar.set_state(services.connection.state)
+        self._sync_sidebar_summary()
 
     # -- construction ------------------------------------------------------
     def _build(self) -> None:
@@ -241,74 +265,43 @@ class MainWindow(QMainWindow):
         self._titlebar = TitleBar(self)
         outer.addWidget(self._titlebar)
 
-        self._stack = QStackedWidget()
+        body = QHBoxLayout()
+        body.setContentsMargins(18, 2, 18, 4)
+        body.setSpacing(14)
+        self._sidebar = Sidebar(self._shell)
+        self._nav = self._sidebar.nav
+        body.addWidget(self._sidebar)
+
+        self._stack = TransitionContainer(self._shell)
         self._pages: dict[int, QWidget] = {}
         self._factories = [
             lambda: DashboardPage(self._services),
-            lambda: TrafficPage(self._services),
-            lambda: DownloadPage(self._services),
             lambda: ProxyPage(self._services),
+            lambda: RulesPage(self._services),
+            lambda: TrafficPage(self._services),
             lambda: ProfilePage(self._services),
-            lambda: SettingsPage(self._services),
+            lambda: DownloadPage(self._services),
             lambda: LogsPage(self._services),
+            lambda: SettingsPage(self._services),
         ]
         # Only the dashboard is built up front; every other page is created the
         # first time it is opened, which keeps cold start short.
         self._dashboard = self._ensure_page(0)
         self._prewarm_queue = list(range(1, len(self._factories)))
 
-        body = QHBoxLayout()
-        body.setContentsMargins(16, 4, 16, 10)
-        body.setSpacing(14)
-        body.addWidget(self._build_sidebar())
         body.addWidget(self._stack, 1)
         outer.addLayout(body, 1)
-
         outer.addWidget(self._build_footer())
 
-    def _build_sidebar(self) -> QWidget:
-        sidebar = QFrame()
-        sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(208)
-        layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(10, 16, 10, 14)
-        layout.setSpacing(4)
-
-        brand = QLabel("Mihomo Lite")
-        brand.setObjectName("Brand")
-        sub = QLabel("Simple · Lightweight · Reliable")
-        sub.setObjectName("BrandSub")
-        layout.addWidget(brand)
-        layout.addWidget(sub)
-        layout.addSpacing(10)
-
-        self._nav = QListWidget()
-        self._nav.setObjectName("Nav")
-        self._nav.setIconSize(QSize(16, 16))
-        # Sidebar selection is styled; native focus rectangles look like black frames.
-        self._nav.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._nav.setFrameShape(QFrame.Shape.NoFrame)
-        self._nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._nav.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        for name in _NAV:
-            item = QListWidgetItem(name)
-            item.setSizeHint(QSize(0, 40))
-            self._nav.addItem(item)
         self._nav.currentRowChanged.connect(self._show_index)
-        layout.addWidget(self._nav, 1)
-
-        version = QLabel(f"v{__version__}")
-        version.setObjectName("BrandSub")
-        layout.addWidget(version)
         self._nav.setCurrentRow(0)
-        return sidebar
 
     def _build_footer(self) -> QWidget:
         footer = QFrame()
         footer.setObjectName("Footer")
-        footer.setFixedHeight(32)
+        footer.setFixedHeight(28)
         layout = QHBoxLayout(footer)
-        layout.setContentsMargins(20, 0, 18, 0)
+        layout.setContentsMargins(26, 0, 26, 6)
 
         self._footer_message = QLabel("Ready")
         self._footer_message.setObjectName("FooterText")
@@ -332,18 +325,35 @@ class MainWindow(QMainWindow):
         connection.session_changed.connect(lambda _s: self._status_label.setText(connection.state.label))
         connection.elevation_required.connect(self._on_elevation_required)
 
+        proxy = getattr(self._services, "proxy", None)
+        if proxy is not None:
+            proxy.groups_updated.connect(lambda _g, _n: self._sync_sidebar_summary())
+            proxy.node_stats.connect(lambda _s: self._sync_sidebar_summary())
+        profiles = getattr(self._services, "profiles", None)
+        if profiles is not None:
+            profiles.profiles_changed.connect(self._sync_sidebar_summary)
+            profiles.active_changed.connect(lambda _p: self._sync_sidebar_summary())
+
         self._tray.show_requested.connect(self.show_and_raise)
         self._tray.quit_requested.connect(self.request_quit)
 
-    # -- behaviour ---------------------------------------------------------
+    def _install_shortcuts(self) -> None:
+        for index in range(min(9, len(NAV_ENTRIES))):
+            shortcut = QShortcut(QKeySequence(f"Ctrl+{index + 1}"), self)
+            shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
+            shortcut.activated.connect(lambda i=index: self.show_page(i))
+
+    # -- theme & ambient background ---------------------------------------
     def apply_theme(self, theme: str) -> None:
-        stylesheet = load_stylesheet(theme)
-        app = QApplication.instance()
-        if app is not None and stylesheet:
-            app.setStyleSheet(stylesheet)
+        settings = self._services.settings.current
+        reduced = bool(getattr(settings, "reduce_motion", False))
+        motion.set_reduced_motion(reduced)
+        self._theme_provider.set_theme(theme)
         self._backdrop.set_theme(theme)
         for toggle in self.findChildren(ToggleSwitch):
             toggle.set_theme(theme)
+        for widget in self.findChildren(QWidget):
+            widget.update()
         self._shell.update()
         glass.set_window_attributes(self, dark=theme == "dark")
         blurred = glass.enable_acrylic(
@@ -354,12 +364,46 @@ class MainWindow(QMainWindow):
         self._backdrop.flat = not blurred and os.environ.get("MIHOMO_LITE_TRANSLUCENT") != "1"
         self._backdrop.invalidate()
         self._shell.update()
+        self._sync_ambient_timer()
+
+    def _ambient_allowed(self) -> bool:
+        app = QApplication.instance()
+        return bool(
+            motion.enabled()
+            and self.isVisible()
+            and self.isActiveWindow()
+            and not self.isMinimized()
+            and os.environ.get("QT_QPA_PLATFORM") != "offscreen"
+            and (app is None or app.applicationState() != Qt.ApplicationState.ApplicationSuspended)
+        )
+
+    def _sync_ambient_timer(self) -> None:
+        interval = motion.ambient_interval()
+        if interval <= 0 or not self._ambient_allowed():
+            self._ambient_timer.stop()
+            self._shell.set_ambient(False)
+            return
+        self._ambient_timer.setInterval(interval)
+        if not self._ambient_timer.isActive():
+            self._ambient_timer.start()
+        self._shell.set_ambient(True)
+
+    def _tick_ambient(self) -> None:
+        if not self._ambient_allowed():
+            self._sync_ambient_timer()
+            return
+        interval = max(1, self._ambient_timer.interval())
+        # One full drift takes roughly 24 seconds; slow enough to feel like light.
+        self._ambient_phase = (self._ambient_phase + math.tau * interval / 24000.0) % math.tau
+        self._backdrop.phase = self._ambient_phase
+        self._shell.update()
 
     def show_and_raise(self) -> None:
         self.showNormal()
         self.raise_()
         self.activateWindow()
 
+    # -- pages -------------------------------------------------------------
     def _ensure_page(self, index: int) -> QWidget | None:
         if index in self._pages:
             return self._pages[index]
@@ -371,11 +415,18 @@ class MainWindow(QMainWindow):
             page.open_downloads_requested.connect(self._open_downloads_page)
         if isinstance(page, DownloadPage):
             page.open_settings_requested.connect(self._open_settings_page)
+        if isinstance(page, DashboardPage):
+            page.open_settings_requested.connect(self._open_settings_page)
+        if isinstance(page, RulesPage):
+            page.open_profiles_requested.connect(self._open_profiles_page)
         i18n.translate_widget_tree(page)
+        polish_button_cursors(page)
         # Pages are lazy, so toggles built after apply_theme() need the current
         # theme applied here instead of waiting for the next theme change.
         for toggle in page.findChildren(ToggleSwitch):
             toggle.set_theme(self._services.settings.current.theme)
+        for widget in page.findChildren(QWidget):
+            widget.update()
         self._pages[index] = page
         self._stack.addWidget(page)
         return page
@@ -384,75 +435,16 @@ class MainWindow(QMainWindow):
         page = self._ensure_page(index)
         if page is None:
             return
-        self._mark_nav(index)
         current = self._stack.currentWidget()
         if current is page:
             return
-        animate = (
-            current is not None
-            and self.isVisible()
-            and self._stack.isVisible()
-            and os.environ.get("QT_QPA_PLATFORM") != "offscreen"
-        )
-        snapshot = None
-        rect = QRect()
-        if animate:
-            self._stop_page_fade()
-            rect = QRect(self._stack.mapTo(self, QPoint(0, 0)), self._stack.size())
-            if rect.width() > 0 and rect.height() > 0:
-                # Grab once before switching; animating one pixmap is much cheaper
-                # than re-rendering the whole page through QGraphicsOpacityEffect.
-                snapshot = self.grab(rect)
-        else:
-            self._stop_page_fade()
-        self._stack.setCurrentWidget(page)
-        if snapshot is None:
-            return
-        self._fade_overlay.setGeometry(rect)
-        self._fade_overlay.set_snapshot(snapshot)
-        self._fade_overlay.show()
-        self._fade_overlay.raise_()
-        animation = QVariantAnimation(self)
-        animation.setDuration(180)
-        animation.setStartValue(1.0)
-        animation.setEndValue(0.0)
-        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-        animation.valueChanged.connect(
-            lambda value: self._fade_overlay.set_opacity(float(value))
-        )
-        animation.finished.connect(lambda anim=animation: self._finish_page_fade(anim))
-        self._fade_animation = animation
-        animation.start()
+        self._stack.set_current_widget(page, animate=True)
 
-    def _mark_nav(self, index: int) -> None:
-        nav = getattr(self, "_nav", None)
-        if nav is None:
-            return
-        icon = selection_check_icon(16)
-        for row in range(nav.count()):
-            item = nav.item(row)
-            if item is not None:
-                item.setIcon(icon if row == index else QIcon())
-
-    def _stop_page_fade(self) -> None:
-        animation = getattr(self, "_fade_animation", None)
-        self._fade_animation = None
-        if animation is not None:
-            animation.stop()
-            animation.deleteLater()
-        overlay = getattr(self, "_fade_overlay", None)
-        if overlay is not None:
-            overlay.clear()
-
-    def _finish_page_fade(self, animation: QVariantAnimation | None = None) -> None:
-        if animation is not getattr(self, "_fade_animation", None):
-            return
-        overlay = getattr(self, "_fade_overlay", None)
-        if overlay is not None:
-            overlay.clear()
-        self._fade_animation = None
-        if animation is not None:
-            animation.deleteLater()
+    def _show_key(self, key: str) -> None:
+        for index, entry in enumerate(NAV_ENTRIES):
+            if entry.key == key:
+                self.show_page(index)
+                return
 
     def _prewarm_next(self) -> None:
         if not self._prewarm_queue:
@@ -465,24 +457,33 @@ class MainWindow(QMainWindow):
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt naming
         super().showEvent(event)
+        self._sync_ambient_timer()
         if not self._prewarm_started:
             self._prewarm_started = True
             QTimer.singleShot(300, self._prewarm_next)
 
-    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt naming
-        if getattr(self, "_fade_animation", None) is not None:
-            self._stop_page_fade()
-        super().resizeEvent(event)
+    def hideEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        self._sync_ambient_timer()
+        super().hideEvent(event)
 
     def show_page(self, index: int) -> None:
         if 0 <= index < self._nav.count():
             self._nav.setCurrentRow(index)
 
+    def _index_of(self, key: str) -> int:
+        for index, entry in enumerate(NAV_ENTRIES):
+            if entry.key == key:
+                return index
+        return 0
+
     def _open_downloads_page(self) -> None:
-        self.show_page(_NAV.index("Downloads"))
+        self.show_page(self._index_of("downloads"))
 
     def _open_settings_page(self) -> None:
-        self.show_page(_NAV.index("Settings"))
+        self.show_page(self._index_of("settings"))
+
+    def _open_profiles_page(self) -> None:
+        self.show_page(self._index_of("profiles"))
 
     def toggle_maximised(self) -> None:
         if self.isMaximized():
@@ -491,11 +492,12 @@ class MainWindow(QMainWindow):
             self.showMaximized()
 
     def _sync_corner_radius(self) -> None:
-        radius = 0.0 if self.isMaximized() else 20.0
+        radius = 0.0 if self.isMaximized() else _PREFERRED_WIDTH / 54.0
         if abs(self._backdrop.radius - radius) > 0.1:
             self._backdrop.radius = radius
             self._shell.update()
 
+    # -- status & complaints ----------------------------------------------
     def _flash(self, message: str, msecs: int = 6000) -> None:
         self._footer_message.setText(message)
         self._footer_timer.stop()
@@ -504,15 +506,43 @@ class MainWindow(QMainWindow):
     def _clear_flash(self) -> None:
         self._footer_message.setText("Ready")
 
+    def _current_node(self) -> str:
+        proxy = getattr(self._services, "proxy", None)
+        groups = getattr(proxy, "groups", []) if proxy is not None else []
+        for group in groups:
+            if group.name != "GLOBAL" and getattr(group, "now", ""):
+                return str(group.now)
+        for group in groups:
+            if getattr(group, "now", ""):
+                return str(group.now)
+        return ""
+
+    def _sync_sidebar_summary(self, *_args) -> None:
+        sidebar = getattr(self, "_sidebar", None)
+        if sidebar is None:
+            return
+        self._sidebar.set_state(self._services.connection.state)
+        self._sidebar.set_node(self._current_node())
+        profile = None
+        try:
+            profile = self._services.profiles.active_profile()
+        except Exception:  # noqa: BLE001 - summary only
+            profile = None
+        self._sidebar.set_profile(profile.name if profile is not None else "")
+
     def _on_state(self, state: ConnectionState) -> None:
         self._titlebar.set_state(state)
         self._status_label.setText(state.label)
+        self._sidebar.set_state(state)
         if state is ConnectionState.CONNECTED:
             self._flash(tr("Connected - traffic is going through Mihomo."))
+            QTimer.singleShot(400, self._sync_sidebar_summary)
         elif state is ConnectionState.STOPPED:
             self._flash(tr("Disconnected."))
+            self._sync_sidebar_summary()
         elif state is ConnectionState.ERROR:
             self._flash(tr("Connection error - see Logs for details."), 10000)
+        self._sync_sidebar_summary()
 
     def _on_error(self, message: str) -> None:
         log.error("%s", message)
@@ -618,9 +648,22 @@ class MainWindow(QMainWindow):
             # otherwise leave a headless process (and the system proxy) running.
             QApplication.instance().quit()
 
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt naming
+        if obj is self and event.type() in (
+            QEvent.Type.WindowActivate,
+            QEvent.Type.WindowDeactivate,
+            QEvent.Type.WindowStateChange,
+        ):
+            self._sync_ambient_timer()
+        return super().eventFilter(obj, event)
+
     def changeEvent(self, event: QEvent) -> None:  # noqa: N802 - Qt naming
         if event.type() == QEvent.Type.WindowStateChange:
             self._sync_corner_radius()
+            if self.isMinimized():
+                self._ambient_timer.stop()
+                self._shell.set_ambient(False)
+            self._sync_ambient_timer()
         if (
             event.type() == QEvent.Type.WindowStateChange
             and self.isMinimized()
