@@ -6,15 +6,12 @@ from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import QLabel, QPushButton, QWidget
 
 from mihomo_lite.ui import settings_page as settings_page_module
 from mihomo_lite.ui.components.floating_nav import FloatingNav
 from mihomo_lite.ui.components.panel import GlassButton
-from mihomo_lite.ui.interaction import (
-    ButtonKeyboardFilter,
-    polish_button_cursors,
-)
+from mihomo_lite.ui.interaction import polish_button_cursors
 from mihomo_lite.ui.settings_page import SettingsPage, SettingsRow
 from mihomo_lite.ui.widgets.toggle import ToggleSwitch
 from test_download_ui import settings_services
@@ -115,37 +112,41 @@ def test_core_path_label_row_focuses_the_line_edit(qtbot, tmp_path, no_startup_w
     assert page._core_path.hasFocus()
 
 
-def test_keyboard_filter_activates_glass_and_plain_buttons(qtbot):
+def test_enter_and_return_activate_focused_buttons_without_global_filters(qtbot):
     host = QWidget()
     qtbot.addWidget(host)
     glass = GlassButton("Save", host, variant="primary")
-    plain = QPushButton("Legacy", host)
     toggle = ToggleSwitch(parent=host)
-    for widget in (glass, plain, toggle):
+    nav = FloatingNav([("a", "A"), ("b", "B")], value="a", parent=host)
+    for widget in (glass, toggle, nav):
         widget.show()
     qtbot.wait(20)
 
-    filter_ = ButtonKeyboardFilter()
-    app = QApplication.instance()
-    app.installEventFilter(filter_)
-    try:
-        glass_clicks: list[bool] = []
-        plain_clicks: list[bool] = []
-        glass.clicked.connect(lambda: glass_clicks.append(True))
-        plain.clicked.connect(lambda: plain_clicks.append(True))
-        glass.setFocus()
-        qtbot.keyClick(glass, Qt.Key.Key_Return)
-        qtbot.keyClick(glass, Qt.Key.Key_Enter)
-        assert glass_clicks == [True, True]
-        plain.setFocus()
-        qtbot.keyClick(plain, Qt.Key.Key_Return)
-        assert plain_clicks == [True]
-        before = toggle.isChecked()
-        toggle.setFocus()
-        qtbot.keyClick(toggle, Qt.Key.Key_Return)
-        assert toggle.isChecked() is (not before)
-    finally:
-        app.removeEventFilter(filter_)
+    clicks: list[bool] = []
+    glass.clicked.connect(lambda: clicks.append(True))
+    glass.setFocus()
+    qtbot.keyClick(glass, Qt.Key.Key_Return)
+    qtbot.keyClick(glass, Qt.Key.Key_Enter)
+    qtbot.keyClick(glass, Qt.Key.Key_Space)
+    assert clicks == [True, True, True]
+
+    before = toggle.isChecked()
+    toggle.setFocus()
+    qtbot.keyClick(toggle, Qt.Key.Key_Return)
+    assert toggle.isChecked() is (not before)
+    qtbot.keyClick(toggle, Qt.Key.Key_Enter)
+    assert toggle.isChecked() is before
+
+    # FloatingNav selects on the button's pressed signal, so Return moves the
+    # value immediately like the sidebar and emits once.
+    changed: list[str] = []
+    nav.changed.connect(changed.append)
+    nav_button = nav.button("b")
+    assert nav_button is not None
+    nav_button.setFocus()
+    qtbot.keyClick(nav_button, Qt.Key.Key_Return)
+    assert nav.value == "b"
+    assert changed == ["b"]
 
 
 def test_floating_nav_moves_on_press_like_the_sidebar(qtbot):

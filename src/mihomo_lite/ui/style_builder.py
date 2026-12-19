@@ -82,6 +82,10 @@ def build(theme: str) -> str:
         profile_card_selected = "rgba(110, 168, 255, 0.16)"
         profile_card_selected_border = "rgba(110, 168, 255, 0.50)"
         footer_bg = "transparent"
+        win_hover_bg = "rgba(255, 255, 255, 0.11)"
+        win_hover_border = "rgba(255, 255, 255, 0.14)"
+        win_pressed_bg = "rgba(255, 255, 255, 0.22)"
+        win_pressed_border = "rgba(255, 255, 255, 0.26)"
     else:
         primary_gradient = "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #3574e6, stop:1 #2563d9)"
         primary_hover = "#3f7ff0"
@@ -129,6 +133,12 @@ def build(theme: str) -> str:
         profile_card_selected = "rgba(47, 111, 235, 0.09)"
         profile_card_selected_border = "rgba(47, 111, 235, 0.42)"
         footer_bg = "transparent"
+        # Caption buttons sit on the pale title bar in light mode, so feedback
+        # needs a tinted ink wash rather than translucent white to be visible.
+        win_hover_bg = "rgba(21, 36, 60, 0.075)"
+        win_hover_border = "rgba(21, 36, 60, 0.10)"
+        win_pressed_bg = "rgba(21, 36, 60, 0.16)"
+        win_pressed_border = "rgba(21, 36, 60, 0.20)"
 
     status = {
         "stopped": (a("neutral", 30), a("neutral", 62), c("text_dim")),
@@ -192,17 +202,25 @@ QPushButton#WinButton, QPushButton#WinClose {{
     min-height: 0;
 }}
 QPushButton#WinButton:hover {{
-    background: {w(22)};
-    border-color: {w(22)};
+    background: {win_hover_bg};
+    border-color: {win_hover_border};
     color: {c('text')};
 }}
-QPushButton#WinButton:pressed {{ background: {w(34)}; }}
+QPushButton#WinButton:pressed {{
+    background: {win_pressed_bg};
+    border-color: {win_pressed_border};
+    color: {c('text')};
+}}
 QPushButton#WinClose:hover {{
-    background: {a('error', 200)};
-    border-color: {a('error', 140)};
+    background: {a('error', 220)};
+    border-color: {a('error', 150)};
     color: #ffffff;
 }}
-QPushButton#WinClose:pressed {{ background: {a('error', 160)}; }}
+QPushButton#WinClose:pressed {{
+    background: {a('error', 255)};
+    border-color: {a('error', 190)};
+    color: #ffffff;
+}}
 """)
 
     # ---- sidebar & brand ----------------------------------------------

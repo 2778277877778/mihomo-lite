@@ -53,6 +53,17 @@ class ToggleSwitch(QAbstractButton):
         self._offset = 1.0 if checked else 0.0
         self.update()
 
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        if (
+            self.isEnabled()
+            and not event.isAutoRepeat()
+            and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+        ):
+            self.click()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

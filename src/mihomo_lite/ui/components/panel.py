@@ -315,6 +315,19 @@ class GlassButton(QPushButton):
     def variant(self) -> str:
         return self._variant
 
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        # Space is handled by QPushButton itself; Enter/Return should activate
+        # a focused button just like the sidebar's keyboard navigation.
+        if (
+            self.isEnabled()
+            and not event.isAutoRepeat()
+            and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+        ):
+            self.click()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
     def set_variant(self, variant: str) -> None:
         self._variant = variant
         self.setObjectName(self._VARIANTS.get(variant, "Secondary"))

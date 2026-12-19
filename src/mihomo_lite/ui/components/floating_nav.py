@@ -18,6 +18,7 @@ from PySide6.QtCore import (
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QSizePolicy, QWidget
 
 from mihomo_lite.ui import motion
+from mihomo_lite.ui.components.panel import GlassButton
 
 
 class _Indicator(QWidget):
@@ -90,7 +91,7 @@ class FloatingNav(QFrame):
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(2)
         for key, label in self._items:
-            button = QPushButton(label, self)
+            button = GlassButton(label, self, variant="ghost")
             button.setObjectName("FloatingNavButton")
             button.setCheckable(True)
             button.setAutoExclusive(False)

@@ -73,7 +73,9 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
   reuse one HTTP connection per node instead of reconnecting for every segment
 - First page opens stay responsive: pages are created lazily; the Rules list is virtualised
   and the Settings core/wintun checks load in the background
-- Dashboard centre is a large state-aware connection orb with connect/disconnect, current
+- Dashboard centre is a large glowing aurora orb (static pearl/periwinkle when
+  disconnected, flowing mint when connected, amber while switching, static coral on error)
+  with connect/disconnect, current
   node and region, live download/upload speeds, a 60-second live traffic chart with hover
   inspection, latency with jitter, connection duration and today's real traffic
 - Downloads page: ordinary single-threaded downloads are always available

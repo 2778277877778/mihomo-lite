@@ -40,7 +40,7 @@ from mihomo_lite.ui.components.transition import TransitionContainer
 from mihomo_lite.ui.dashboard import DashboardPage
 from mihomo_lite.ui.download_page import DownloadPage
 from mihomo_lite.ui.icon import app_icon
-from mihomo_lite.ui.interaction import install_button_keyboard_filter, polish_button_cursors
+from mihomo_lite.ui.interaction import polish_button_cursors
 from mihomo_lite.ui.logs_page import LogsPage
 from mihomo_lite.ui.navigation import NAV_ENTRIES, Sidebar
 from mihomo_lite.ui.profile_page import ProfilePage
@@ -240,9 +240,6 @@ class MainWindow(QMainWindow):
         self._build()
         self._wire()
         self._install_shortcuts()
-        # Return/Enter should activate a focused button just like the sidebar's
-        # keyboard navigation; plain QPushButtons only handle Space natively.
-        self._button_keys = install_button_keyboard_filter(self)
         self.installEventFilter(self)
         app = QApplication.instance()
         if app is not None and hasattr(app, "applicationStateChanged"):

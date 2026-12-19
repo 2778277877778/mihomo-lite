@@ -74,8 +74,21 @@ applies it and the `MIHOMO_LITE_REDUCE_MOTION=1` environment variable is also ho
 - `TrafficChart` / `HistoryChart` interpolate real samples only; no static demo data.
 - `TransitionContainer` cross-fades a snapshot between pages (200 ms) and does nothing when
   offscreen or under reduced motion.
-- `ConnectionOrb` animates its halo only while visible and motion is enabled; timers are
-  stopped when hidden.
+- `ConnectionOrb` is a luminous aurora orb: six drifting colour fields, a pale veil, a
+  moving core bloom, pearl speculars and an offset iridescent halo, all painted with radial
+  gradients and clipped to the sphere. Idle = static pearl/periwinkle/lilac, connecting =
+  amber/rose moving at 25 fps, connected = flowing mint/aqua at 20 fps, error = static
+  coral/rose. It has no power glyph, orbit rings or hard outline; the connect button and
+  headline carry the action and state text.
+- **Disconnected and error are static.** No timer runs and the phase stays at 0, so the
+  disconnected orb is the hand-tuned static composition. Hover/press still scale and
+  brighten it via property animations, but the light fields never drift until a session is
+  live. Disconnecting freezes back to phase 0. Connected and starting/stopping animate only
+  while the orb is visible, the window is active and not minimised, and motion is enabled;
+  `WindowDeactivate` / `WindowStateChange` / hide stop the timer immediately and
+  `WindowActivate` resumes from the same phase. Reduced motion leaves one static frame.
+  Halo radii and offsets are capped so the glow fades to zero inside the square widget
+  bounds (no square clipping on the hero glass).
 
 ## 4. Components
 
@@ -85,7 +98,7 @@ All components live under `mihomo_lite.ui` and are exported from the packages wh
 | --- | --- | --- |
 | `GlassPanel` | `ui/components/panel.py` | layered surface; tones `hero/panel/subtle/inset/sidebar`; custom shadow, glow, hover |
 | `GlassButton` | `ui/components/panel.py` | `Primary`, `Secondary`, `Ghost`, `Danger`, `Chip`, `QuietButton`, `IconButton`, `LinkButton` |
-| `ConnectionOrb` | `ui/components/connection_orb.py` | central connect/disconnect control; state-aware orb, orbit rings, keyboard activation |
+| `ConnectionOrb` | `ui/components/connection_orb.py` | central connect/disconnect control; glowing aurora orb with state colour/motion, keyboard activation |
 | `SpeedIndicator` | `ui/components/speed_indicator.py` | live download/upload card with animated magnitude + unit |
 | `LatencyBadge` | `ui/components/latency_badge.py` | semantic delay chip: `fast / fair / slow / error / none` |
 | `AnimatedNumber` | `ui/components/animated_number.py` | eased numeric label with formatter hook |
@@ -99,7 +112,7 @@ All components live under `mihomo_lite.ui` and are exported from the packages wh
 | `TransitionContainer` | `ui/components/transition.py` | cross-fade stack used for lazy page switching |
 | `RegionBadge` | `ui/components/region_badge.py` | tinted 2–3 letter region marker (shared by widget and delegate) |
 | `SettingsRow` | `ui/settings_page.py` | full-row settings target with sidebar-style hover/press; activates its toggle, combo popup or field |
-| `ButtonKeyboardFilter` | `ui/interaction.py` | Return/Enter activation for every focused button; cursor polish for legacy buttons |
+| `polish_button_cursors` | `ui/interaction.py` | pointing-hand cursor polish for buttons/clickable rows |
 
 New pages are constructed lazily by `MainWindow._ensure_page`; `Ctrl+1…8` switches pages.
 
@@ -136,18 +149,25 @@ The UI never invents values:
 - Pages are lazy; the Rules list uses a `QListWidget`/`QListView` + model and a painted
   delegate so 9k+ rules do not create thousands of widgets.
 - Ambient/gradient timers only run while the window is visible, active and not minimised;
-  the orb timer only runs while each orb is visible.
+  the orb timer only runs for a live session (connected / starting / stopping) while the
+  orb is visible, its window is active and motion is enabled. Disconnected and error orbs
+  are static.
 - Focus-visible borders exist on inputs, primary/secondary/chip/quiet buttons, toggles and
   nav rows. `ConnectionOrb` activates on Space/Return; lists keep keyboard navigation.
 - **One trigger language.** Every button variant (GlassButton, legacy QPushButton,
   FloatingNav, ToggleSwitch) shows immediate hover and pressed feedback and uses a pointing
-  hand; Return and Enter activate the focused button through `ButtonKeyboardFilter` (Space
-  keeps Qt's native path). The floating segmented switches move on press like the sidebar.
+  hand; GlassButton, FloatingNav and ToggleSwitch activate on Return/Enter and Space (Space
+  via Qt's native path) without any application-wide event filter, so shutdown stays clean.
+  The floating segmented switches move on press like the sidebar.
   Settings rows (`SettingsRow`) are full-row targets: clicking the title, description or
   whitespace toggles the switch, opens the combo popup or focuses the field, with a
   sidebar-style hover/pressed pill; hits on the control stay native, disabled rows ignore
   clicks, and dragging off before release cancels. The pressed state is deliberately
   stronger than hover in both themes (`button_pressed_bg`/`button_pressed_border`).
+  The three caption buttons use the same rule: hover is an ink wash in light mode and a light
+  wash in dark mode (`win_hover_bg`), pressed deepens it (`win_pressed_bg`), and Close is red
+  on hover with a fully saturated red pressed state; cursor hover and press are delivered as
+  client hit-tests so the QSS states always paint.
 - All custom-painted widgets read the active theme tokens; switching theme repaints through
   `ThemeProvider`.
 

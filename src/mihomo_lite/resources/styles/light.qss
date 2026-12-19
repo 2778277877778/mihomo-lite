@@ -46,17 +46,25 @@ QPushButton#WinButton, QPushButton#WinClose {
     min-height: 0;
 }
 QPushButton#WinButton:hover {
-    background: rgba(255, 255, 255, 0.086);
-    border-color: rgba(255, 255, 255, 0.086);
+    background: rgba(21, 36, 60, 0.075);
+    border-color: rgba(21, 36, 60, 0.10);
     color: #0e1726;
 }
-QPushButton#WinButton:pressed { background: rgba(255, 255, 255, 0.133); }
+QPushButton#WinButton:pressed {
+    background: rgba(21, 36, 60, 0.16);
+    border-color: rgba(21, 36, 60, 0.20);
+    color: #0e1726;
+}
 QPushButton#WinClose:hover {
-    background: rgba(192, 47, 63, 0.784);
-    border-color: rgba(192, 47, 63, 0.549);
+    background: rgba(192, 47, 63, 0.863);
+    border-color: rgba(192, 47, 63, 0.588);
     color: #ffffff;
 }
-QPushButton#WinClose:pressed { background: rgba(192, 47, 63, 0.627); }
+QPushButton#WinClose:pressed {
+    background: rgba(192, 47, 63, 1.000);
+    border-color: rgba(192, 47, 63, 0.745);
+    color: #ffffff;
+}
 
 
 /* ---- sidebar & brand ------------------------------------------------ */

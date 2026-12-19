@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QPushButton,
     QScrollArea,
     QSizePolicy,
     QVBoxLayout,
@@ -394,10 +393,9 @@ class ProxyPage(QWidget):
 
         for index, group in enumerate(self._groups):
             name = group.name
-            button = QPushButton(name)
+            button = GlassButton(name, variant="chip")
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setObjectName("Chip")
             button.setIconSize(QSize(13, 13))
             button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             button.toggled.connect(
