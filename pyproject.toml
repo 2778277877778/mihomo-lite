@@ -27,7 +27,7 @@ dependencies = [
   "websockets>=14,<18",
   "PyYAML>=6.0,<7",
   "pydantic>=2.7,<3",
-  "zxing-cpp>=2.2,<3",
+  "zxing-cpp>=2.2,<4",
   "Pillow>=10,<14",
 ]
 
