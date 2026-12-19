@@ -1,6 +1,9 @@
 """Bump the version in the three places that must always agree.
 
-Usage: python scripts/bump_version.py 0.4.3
+Usage: python scripts/bump_version.py 1.00
+
+Versions use the short display form ``1.00`` (two components); legacy
+three-part versions such as ``0.8.3`` are still accepted.
 """
 
 from __future__ import annotations
@@ -18,8 +21,8 @@ TARGETS = [
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2 or not re.fullmatch(r"\d+\.\d+\.\d+", argv[1]):
-        print("usage: python scripts/bump_version.py X.Y.Z")
+    if len(argv) != 2 or not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", argv[1]):
+        print("usage: python scripts/bump_version.py MAJOR.MINOR   (e.g. 1.00)")
         return 2
     version = argv[1]
     for path, pattern in TARGETS:

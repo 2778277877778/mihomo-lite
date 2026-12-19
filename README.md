@@ -63,7 +63,8 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
   the sidebar (click the label, description or switch), with disabled rows ignored and
   drag-off cancelled
 - **Design system**: token-driven light/dark themes with generated QSS, layered glass
-  surfaces, a state-aware connection orb, animated numbers, a sliding floating navigation,
+  surfaces, a luminous aurora connection orb (static when disconnected or in error, flowing
+  while connected or switching), animated numbers, a sliding floating navigation,
   a cross-fading page stack, full reduced-motion support and the component catalogue in
   [docs/DESIGN.md](docs/DESIGN.md)
 - Profiles page with glass cards for multiple subscriptions (active/selected badges, compact
@@ -164,7 +165,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # run
-pytest                         # 272 tests
+pytest                         # 305 tests
 ruff check src tests           # lint
 ```
 
@@ -321,7 +322,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # 运行
-pytest                         # 272 个测试
+pytest                         # 305 个测试
 ruff check src tests           # 代码检查
 ```
 

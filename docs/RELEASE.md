@@ -6,10 +6,13 @@ finishing all of them.
 1. **Version number**
    - Bump in three places (the script does all three):
      `src/mihomo_lite/__init__.py`, `pyproject.toml`, `packaging/installer.iss`.
-   - Use `0.x.y`: `x` for feature milestones, `y` for fixes and polish.
+   - Use the short display form `MAJOR.MINOR` starting at `1.00`: `1.00`, `1.01`,
+     `2.00` and so on. The bump script still accepts legacy three-part versions.
+   - The displayed version (`v1.00`), package metadata, installer, tag, release title
+     and asset names all come from this one value.
 
    ```powershell
-   python scripts/bump_version.py 0.4.3
+   python scripts/bump_version.py 1.00
    ```
 
 2. **README details**
