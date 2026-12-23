@@ -20,6 +20,21 @@ from mihomo_lite.config.rules import default_policy, has_final_match
 from mihomo_lite.utils.exceptions import ConfigError
 from mihomo_lite.utils.fs import atomic_write_text
 
+# Tailscale coexistence: the Tailnet owns 100.64.0.0/10 (and its IPv6 ULA
+# range), so TUN auto-route must never capture it, its names must never get
+# fake IPs, and anything that still enters the TUN goes DIRECT.
+TAILSCALE_ROUTE_EXCLUDES = ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]
+TAILSCALE_FAKE_IP_FILTER = ["+.ts.net", "+.tailscale.com", "+.tailscale.io"]
+TAILSCALE_DIRECT_RULES = [
+    "IP-CIDR,100.64.0.0/10,DIRECT,no-resolve",
+    "IP-CIDR6,fd7a:115c:a1e0::/48,DIRECT,no-resolve",
+    "DOMAIN-SUFFIX,ts.net,DIRECT",
+    "DOMAIN-SUFFIX,tailscale.com,DIRECT",
+    "DOMAIN-SUFFIX,tailscale.io,DIRECT",
+    "PROCESS-NAME,tailscaled.exe,DIRECT",
+    "PROCESS-NAME,tailscale-ipn.exe,DIRECT",
+]
+
 
 @dataclass
 class GeneratedConfig:
@@ -92,6 +107,10 @@ def generate_runtime_config(
             "auto-route": True,
             "auto-detect-interface": True,
             "device": "MihomoLite",
+            # Keep Tailnet traffic out of the TUN entirely; Tailscale's own
+            # adapter owns these ranges. Without this, auto-route captures
+            # 100.x and MagicDNS (100.100.100.100) and both break.
+            "route-exclude-address": list(TAILSCALE_ROUTE_EXCLUDES),
         }
         if tun_dns_hijack:
             tun_section["dns-hijack"] = ["any:53"]
@@ -102,7 +121,19 @@ def generate_runtime_config(
         dns["enable"] = True
         dns.setdefault("enhanced-mode", "fake-ip")
         dns.setdefault("fake-ip-range", "198.18.0.1/16")
-        dns.setdefault("fake-ip-filter", ["*.lan", "*.local", "localhost.ptlogin2.qq.com"])
+        fake_ip_filter = dns.get("fake-ip-filter")
+        merged_filter = list(fake_ip_filter) if isinstance(fake_ip_filter, list) else []
+        default_filter = ("*.lan", "*.local", "localhost.ptlogin2.qq.com")
+        for entry in (*default_filter, *TAILSCALE_FAKE_IP_FILTER):
+            if entry not in merged_filter:
+                merged_filter.append(entry)
+        dns["fake-ip-filter"] = merged_filter
+        nameserver_policy = dns.get("nameserver-policy")
+        nameserver_policy = (
+            dict(nameserver_policy) if isinstance(nameserver_policy, dict) else {}
+        )
+        nameserver_policy.setdefault("+.ts.net", ["100.100.100.100"])
+        dns["nameserver-policy"] = nameserver_policy
         data["dns"] = dns
         notes.append(f"TUN enabled (stack={stack})")
     else:
@@ -154,6 +185,12 @@ def generate_runtime_config(
     rules = data.get("rules")
     if isinstance(rules, list):
         cleaned = [rule for rule in rules if isinstance(rule, str) and rule.strip()]
+        if tun:
+            # Belt and braces for anything that still enters the TUN
+            # (tailscaled's own control/DERP connections to public IPs):
+            # never send Tailscale destinations through a proxy node.
+            cleaned = [rule for rule in cleaned if rule not in TAILSCALE_DIRECT_RULES]
+            cleaned = [*TAILSCALE_DIRECT_RULES, *cleaned]
         if not has_final_match(data):
             policy = default_policy(data)
             cleaned.append(f"MATCH,{policy}")

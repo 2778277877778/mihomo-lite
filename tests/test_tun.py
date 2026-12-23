@@ -50,6 +50,12 @@ def test_tun_section_is_generated():
     assert tun["dns-hijack"] == ["any:53"]
     assert generated.data["dns"]["enable"] is True
     assert generated.data["dns"]["enhanced-mode"] == "fake-ip"
+    assert tun["route-exclude-address"] == ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]
+    assert "+.ts.net" in generated.data["dns"]["fake-ip-filter"]
+    assert "+.tailscale.com" in generated.data["dns"]["fake-ip-filter"]
+    assert generated.data["dns"]["nameserver-policy"]["+.ts.net"] == ["100.100.100.100"]
+    assert generated.data["rules"][0] == "IP-CIDR,100.64.0.0/10,DIRECT,no-resolve"
+    assert generated.data["rules"][-1] == "MATCH,G"
     assert any("TUN enabled" in note for note in generated.notes)
 
 
@@ -58,6 +64,21 @@ def test_tun_can_skip_dns_hijack():
         sample_profile(), mixed_port=1, api_port=2, secret="s", tun=True, tun_dns_hijack=False
     )
     assert "dns-hijack" not in generated.data["tun"]
+
+
+def test_tun_merges_existing_fake_ip_filter_and_dedupes_rules():
+    profile = sample_profile()
+    profile["dns"] = {"fake-ip-filter": ["*.example.com"]}
+    profile["rules"] = ["IP-CIDR,100.64.0.0/10,DIRECT,no-resolve", "MATCH,G"]
+    generated = generate_runtime_config(
+        profile, mixed_port=1, api_port=2, secret="s", tun=True
+    )
+    fake_ip_filter = generated.data["dns"]["fake-ip-filter"]
+    assert fake_ip_filter[0] == "*.example.com"
+    assert "+.tailscale.com" in fake_ip_filter
+    rules = generated.data["rules"]
+    assert rules[0] == "IP-CIDR,100.64.0.0/10,DIRECT,no-resolve"
+    assert rules.count("IP-CIDR,100.64.0.0/10,DIRECT,no-resolve") == 1
 
 
 def test_tun_off_disables_profile_tun_and_warns():
