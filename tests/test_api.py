@@ -84,6 +84,17 @@ def test_group_delay_parses_ints():
     assert api.group_delay("G", "http://test") == {"a": 120, "b": 80}
 
 
+def test_group_delay_client_timeout_covers_the_whole_batch():
+    seen = {}
+
+    def handler(request):
+        seen["timeout"] = request.extensions.get("timeout", {})
+        return httpx.Response(200, json={"a": 120})
+
+    make_api(handler).group_delay("G", "http://test", timeout_ms=3000)
+    assert seen["timeout"]["read"] >= 15.0
+
+
 def test_parse_proxies_splits_groups_and_nodes():
     payload = {
         "proxies": {

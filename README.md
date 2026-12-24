@@ -50,7 +50,8 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
 - **Nodes** page with a wheel-scrollable group rail, painted node cards (region badge,
   latency tier, active route, jitter), search / "Fastest first" / "Reachable" filters, a
   detail panel with live latency badge, jitter / average / best, a real latency-history
-  sparkline, "Previous node", speed test and IP check
+  sparkline, "Previous node", speed test and a city-level IP check (city / region / ISP /
+  ASN from a third-party IP database, with plain-IP fallback)
 - **Rules** page with a Rule / Global / Direct floating switch, proxy-group management
   (live active policy and a selector combo when connected), a virtualised rule list that
   stays fast with 9k+ rules, and text / type / "Issues only" filters backed by the rule
@@ -70,8 +71,9 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
 - Profiles page with glass cards for multiple subscriptions (active/selected badges, compact
   details), background rule checks with per-update caching, and a tray notification when
   minimising to the tray
-- Smoother batch latency testing (coalesced list repaints) and multi-threaded downloads that
-  reuse one HTTP connection per node instead of reconnecting for every segment
+- Smoother batch latency testing (one core group request covers the main selector group,
+  bounded parallel fallback for remaining nodes, coalesced list repaints) and multi-threaded
+  downloads that reuse one HTTP connection per node instead of reconnecting for every segment
 - First page opens stay responsive: pages are created lazily; the Rules list is virtualised
   and the Settings core/wintun checks load in the background
 - Dashboard centre is a large glowing aurora orb (static pearl/periwinkle when
@@ -99,8 +101,9 @@ switches nodes, points the Windows system proxy at it, and puts everything back 
 - Every GitHub release also attaches a standalone `MihomoLite-Core-<version>-windows-amd64.zip`
   containing the pinned Mihomo core, wintun.dll and GPL license texts
 - Selection states add a check mark to the blue fill across navigation, mode segments, profile
-  cards, group chips and proxy nodes; traffic/latency charts interpolate smoothly and the
-  all-nodes latency test runs up to 64 probes concurrently
+  cards, group chips and proxy nodes; live traffic and daily history charts animate smoothly
+  without resetting bars or rescaling jumps, and the all-nodes latency test uses one core
+  group delay request with up to 96 parallel fallback probes
 - Dashboard summary tiles visualize the profile, current node, latency ring and public/LAN IP;
   latency sampling refreshes every 5 s while the app is in front and every 15 s in the background
   the Proxies page uses the same master-detail layout as Profiles, with card rows and a node
@@ -165,7 +168,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # run
-pytest                         # 305 tests
+pytest                         # 320 tests
 ruff check src tests           # lint
 ```
 
@@ -239,10 +242,12 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
 - 崩溃安全的代理日志：强杀进程也不会把你的代理设置弄丢；启动时还会检测并修复残留的
   失效本地代理端口
 - 代理页顶部代理组标签 + 节点列表，单击即切换；支持一键测试全部节点延迟、按延迟排序，
-  以及跨重启保留的“上一个节点”快捷切换
+  以及跨重启保留的“上一个节点”快捷切换；节点详情里的“检测 IP”通过第三方数据库显示
+  当前出口所在城市、地区、国家、运营商与 ASN（失败时回退为仅显示公网 IP）
 - 配置页使用玻璃卡片展示多个订阅（当前使用/已选中标识、紧凑详情），规则检查在后台执行
   并按配置更新缓存，最小化到托盘时给出提示
-- 全部节点测延迟时列表刷新合批，多线程下载按节点复用 HTTP 连接，减少不必要的重建与握手
+- 全部节点测延迟时由内核一次策略组请求覆盖主选择组，其余节点以最多 96 路并发回退探测，
+  列表刷新合批；多线程下载按节点复用 HTTP 连接，减少不必要的重建与握手
 - Downloads 页节点目录、Settings 页内核/wintun 检查改为后台加载，首次打开页面不卡 UI
 - 首页显示当前节点、延迟与波动、本次用量、内网 IP、公网 IP 动态监测，以及 Rule/Global/Direct 出站切换
 - 延迟波动图（最近 60 个采样、均值与抖动）
@@ -261,8 +266,9 @@ Mihomo Lite 是一个轻量的 Windows 图形客户端，负责启动 Mihomo 内
 - MUSE 风格字体：内置 Inter（Meta Optimistic 的开源替代），系统装有 Optimistic 时优先使用；
 - 每个 GitHub Release 额外附带独立内核包 `MihomoLite-Core-<version>-windows-amd64.zip`，
   内含 pinned Mihomo 内核、wintun.dll 与 GPL 许可证；
-- 导航、出站模式、配置卡片、策略组和节点列表的选中态在蓝色填充外增加勾选标记；流量/延迟图表
-  使用平滑插值动画，全部节点测速最多 64 路并发；
+- 导航、出站模式、配置卡片、策略组和节点列表的选中态在蓝色填充外增加勾选标记；实时流量与
+  历史统计图表平滑过渡，不再重置柱体或突然缩放；全部节点测速一次策略组请求覆盖主组，
+  其余节点最多 96 路并发回退探测；
 - 首页用图形化卡片展示配置、当前节点、延迟环和公网/局域网 IP；延迟采样在台前每 5 秒刷新、
   后台每 15 秒刷新；代理页采用与配置页一致的
   主从布局（卡片节点列表 + 节点详情面板）；
@@ -322,7 +328,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 
 python -m mihomo_lite          # 运行
-pytest                         # 305 个测试
+pytest                         # 320 个测试
 ruff check src tests           # 代码检查
 ```
 

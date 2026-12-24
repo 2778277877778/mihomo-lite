@@ -7,6 +7,8 @@ from types import SimpleNamespace
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QAbstractItemView
 
+from mihomo_lite.core import net_tools
+from mihomo_lite.core.net_tools import IpResult
 from mihomo_lite.models.app_state import AppSettings, ConnectionState
 from mihomo_lite.models.proxy import ProxyGroup, ProxyNode
 from mihomo_lite.ui.proxy_page import ProxyPage
@@ -135,3 +137,66 @@ def test_sort_by_latency_orders_nodes(qtbot):
     labels = [page._node_list.item(i).text() for i in range(page._node_list.count())]
     assert labels[0].startswith("●  node-a")
     assert "node-b" in labels[1]
+
+
+def test_check_ip_card_shows_city_and_network(qtbot):
+    page, _proxy, _settings, _group = _page(qtbot)
+    result = IpResult(
+        address="203.0.113.7",
+        source="ipwho.is",
+        country="United States",
+        region="California",
+        city="Los Angeles",
+        isp="Example ISP",
+        org="Example Network",
+        asn="64500",
+        timezone="America/Los_Angeles",
+        latitude=34.05,
+        longitude=-118.24,
+    )
+
+    page._apply_ip_result(result)
+
+    assert "203.0.113.7" in page._ip_value.text()
+    assert "Los Angeles" in page._ip_value.text()
+    assert "California" in page._ip_value.text()
+    assert "Example ISP" in page._ip_detail.text()
+    assert "AS64500" in page._ip_detail.text()
+    assert "ipwho.is" in page._ip_source.text()
+    assert "Location: Los Angeles" in page._ip_panel.toolTip()
+
+
+def test_check_ip_queries_geolocation_provider(qtbot):
+    page, _proxy, _settings, _group = _page(qtbot)
+
+    class Runner:
+        def __init__(self) -> None:
+            self.fn = None
+            self.args = None
+            self.on_success = None
+
+        def submit(self, fn, args=(), kwargs=None, on_success=None, on_error=None):
+            self.fn = fn
+            self.args = args
+            self.on_success = on_success
+
+    runner = Runner()
+    page._services.runner = runner
+    page._check_ip()
+
+    assert runner.fn is net_tools.fetch_ip_details
+    assert runner.args == ("127.0.0.1:1",)
+    assert page._ip_busy is True
+    assert "Checking" in page._ip_value.text()
+    runner.on_success(
+        IpResult(
+            address="198.51.100.9",
+            source="ipwho.is",
+            city="Tokyo",
+            country="Japan",
+        )
+    )
+    assert page._ip_busy is False
+    assert "198.51.100.9" in page._ip_value.text()
+    assert "Tokyo" in page._ip_value.text()
+    assert page._ip_button.isEnabled()

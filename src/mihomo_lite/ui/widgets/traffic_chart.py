@@ -43,7 +43,11 @@ class TrafficChart(QWidget):
     def __init__(self, parent: QWidget | None = None, *, compact: bool = True, max_samples: int = 60) -> None:
         super().__init__(parent)
         self._samples: tuple[tuple[int, int], ...] = ()
-        self._from: tuple[tuple[float, float], ...] = ()
+        # Animation points are (x_fraction, download, upload).  Keeping the x
+        # coordinate in the interpolation lets a newly appended sample slide
+        # into place instead of shifting the whole curve at frame zero.
+        self._from_points: tuple[tuple[float, float, float], ...] = ()
+        self._target_points: tuple[tuple[float, float, float], ...] = ()
         self._progress = 1.0
         self._compact = compact
         self._max_samples = max(2, max_samples)
@@ -77,27 +81,32 @@ class TrafficChart(QWidget):
         new = tuple((int(down), int(up)) for down, up in tuple(samples)[-self._max_samples :])
         if new == self._samples:
             return
-        old = self._animated_samples()
-        if not old:
-            self._from = tuple((0.0, 0.0) for _ in new)
-        elif len(old) == len(new):
-            self._from = old
+        old_points = self._display_points()
+        old_count = len(self._samples)
+        target_points = self._points_for(new)
+        should_animate = bool(new) and animate and self.isVisible() and motion.enabled()
+        if not old_points or old_count == 0:
+            from_points = tuple((x, 0.0, 0.0) for x, _, _ in target_points)
+        elif len(new) == old_count + 1 and len(old_points) == old_count:
+            # Append: existing points keep their previous x positions and glide
+            # to the new evenly spaced slots; the new right-most point starts
+            # from the previous tail value and eases to the measured value.
+            from_points = old_points + ((1.0, old_points[-1][1], old_points[-1][2]),)
+        elif len(new) == old_count and len(old_points) == old_count:
+            # Full sliding window: every slot stays at its x position and the
+            # values morph in place (no jump at animation start).
+            from_points = old_points
         else:
-            # A new sample arrived: keep the previous tail aligned so the curve
-            # eases to the right instead of jumping.
-            delta = len(new) - len(old)
-            if delta > 0:
-                pad = old[:1] * delta
-                aligned = tuple(pad) + old
-                self._from = aligned[-len(new) :] if aligned else ()
-            else:
-                self._from = old[-len(new) :] if new else ()
-            if len(self._from) != len(new):
-                self._from = tuple((0.0, 0.0) for _ in new)
+            # Unexpected reset/truncation: show the new data immediately
+            # rather than animating a misleading intermediate shape.
+            should_animate = False
+            from_points = target_points
         self._samples = new
         self._peak = float(max([max((d for d, _ in new), default=0), max((u for _, u in new), default=0), 1]))
         self._hover_index = None
-        if not animate or not self.isVisible() or not new or not motion.enabled():
+        self._from_points = from_points
+        self._target_points = target_points
+        if not should_animate:
             self._animation.stop()
             self._progress = 1.0
             self.update()
@@ -110,23 +119,43 @@ class TrafficChart(QWidget):
     def clear(self) -> None:
         self._animation.stop()
         self._samples = ()
-        self._from = ()
+        self._from_points = ()
+        self._target_points = ()
         self._peak = 0.0
         self._hover_index = None
         self._progress = 1.0
         self.update()
 
-    def _animated_samples(self) -> tuple[tuple[float, float], ...]:
-        if not self._samples:
+    @staticmethod
+    def _points_for(samples: tuple[tuple[int, int], ...]) -> tuple[tuple[float, float, float], ...]:
+        if not samples:
             return ()
-        target = tuple((float(d), float(u)) for d, u in self._samples)
-        if self._progress >= 1.0 or len(self._from) != len(target):
-            return target
+        count = len(samples)
+        if count == 1:
+            down, up = samples[0]
+            return ((0.5, float(down), float(up)),)
+        return tuple(
+            (index / (count - 1), float(down), float(up))
+            for index, (down, up) in enumerate(samples)
+        )
+
+    def _display_points(self) -> tuple[tuple[float, float, float], ...]:
+        if not self._target_points:
+            return ()
+        if self._progress >= 1.0 or len(self._from_points) != len(self._target_points):
+            return self._target_points
         t = self._progress
         return tuple(
-            (start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t)
-            for start, end in zip(self._from, target, strict=False)
+            (
+                start[0] + (end[0] - start[0]) * t,
+                start[1] + (end[1] - start[1]) * t,
+                start[2] + (end[2] - start[2]) * t,
+            )
+            for start, end in zip(self._from_points, self._target_points, strict=False)
         )
+
+    def _animated_samples(self) -> tuple[tuple[float, float], ...]:
+        return tuple((down, up) for _, down, up in self._display_points())
 
     # -- geometry ----------------------------------------------------------
     def _plot_rect(self) -> QRectF:
@@ -136,10 +165,10 @@ class TrafficChart(QWidget):
         return QRectF(self.rect()).adjusted(76, 20, -18, -26)
 
     def _display_peak(self) -> float:
-        displayed = self._animated_samples()
+        displayed = self._display_points()
         if not displayed:
             return 1.0
-        return max(1.0, max(max(d for d, _ in displayed), max(u for _, u in displayed)))
+        return max(1.0, max(max(d for _, d, _ in displayed), max(u for _, _, u in displayed)))
 
     def _mouse_to_index(self, x: float) -> int | None:
         if len(self._samples) < 2:
@@ -178,20 +207,25 @@ class TrafficChart(QWidget):
         up_colour = QColor(accent_colours["lilac"])
         self._paint_grid(painter, rect, dark, theme)
 
-        samples = self._animated_samples()
-        if len(samples) < 2:
+        displayed = self._display_points()
+        if len(displayed) < 2:
             self._paint_empty(painter, rect, theme)
             painter.end()
             return
 
-        peak = max(1.0, max(max(d for d, _ in samples), max(u for _, u in samples)))
-        step = rect.width() / max(1, len(samples) - 1)
+        peak = max(1.0, max(max(d for _, d, _ in displayed), max(u for _, _, u in displayed)))
+        samples = tuple((down, up) for _, down, up in displayed)
 
         def build(series: int) -> list[QPointF]:
             pts: list[QPointF] = []
-            for index, sample in enumerate(samples):
-                value = sample[series] / peak
-                pts.append(QPointF(rect.left() + index * step, rect.bottom() - value * rect.height()))
+            for x_fraction, down, up in displayed:
+                value = (down if series == 0 else up) / peak
+                pts.append(
+                    QPointF(
+                        rect.left() + x_fraction * rect.width(),
+                        rect.bottom() - value * rect.height(),
+                    )
+                )
             return pts
 
         down_points = build(0)
@@ -369,7 +403,7 @@ class TrafficChart(QWidget):
         theme: str,
     ) -> None:
         index = int(self._hover_index or 0)
-        x = rect.left() + (rect.width() * index / max(1, len(samples) - 1))
+        x = down_points[index].x()
         dark = theme != "light"
         painter.setPen(QPen(tokens.with_alpha(tokens.color(theme, "text"), 70 if dark else 90), 1.0, Qt.PenStyle.DashLine))
         painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))

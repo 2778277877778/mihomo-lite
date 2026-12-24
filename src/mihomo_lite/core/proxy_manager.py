@@ -170,13 +170,27 @@ class ProxyManager(QObject):
         )
 
     def test_all_delays(self) -> bool:
-        """Probe every loaded node in parallel and publish partial results."""
+        """Probe every loaded node in one pass and publish partial results.
+
+        A single Mihomo ``/group/{name}/delay`` request lets the core test all
+        members of the largest covering group concurrently.  Any nodes not
+        covered by that group are probed directly in a bounded thread pool, so
+        a large selector group finishes in one core round-trip instead of one
+        loopback request per node.  If the group endpoint is unavailable or
+        rejects nested groups, every remaining node falls back to the parallel
+        per-node probes.
+        """
         api = self._api_provider()
         names = sorted(self._nodes)
         if api is None or not names or self._batch_running:
             return False
         self._batch_running = True
         total = len(names)
+        # Snapshot on the caller thread; the proxy list may be replaced when a
+        # refresh completes while the worker is running.
+        group_members = [
+            (group.name, tuple(group.members)) for group in self._groups if group.members
+        ]
         self.batch_delay_started.emit(total)
 
         def work() -> dict[str, int]:
@@ -184,14 +198,9 @@ class ProxyManager(QObject):
             done = 0
             lock = threading.Lock()
 
-            def probe(name: str) -> None:
+            def record(name: str, delay: int) -> None:
                 nonlocal done
-                try:
-                    delay = int(
-                        api.proxy_delay(name, DEFAULT_DELAY_URL, timeout_ms=3000)
-                    )
-                except Exception:  # noqa: BLE001 - one dead node must not stop the batch
-                    delay = 0
+                delay = max(0, int(delay))
                 results[name] = delay
                 if delay > 0:
                     self.batch_delay_result.emit(name, delay)
@@ -200,12 +209,55 @@ class ProxyManager(QObject):
                     current = done
                 self.batch_delay_progress.emit(current, total)
 
+            def probe(name: str) -> None:
+                try:
+                    delay = int(
+                        api.proxy_delay(name, DEFAULT_DELAY_URL, timeout_ms=3000)
+                    )
+                except Exception:  # noqa: BLE001 - one dead node must not stop the batch
+                    delay = 0
+                record(name, delay)
+
+            pending = list(names)
+            pending_set = set(pending)
+            best_name = ""
+            best_covered: tuple[str, ...] = ()
+            for group_name, members in group_members:
+                covered = tuple(
+                    name for name in dict.fromkeys(members) if name in pending_set
+                )
+                if len(covered) > len(best_covered):
+                    best_name = group_name
+                    best_covered = covered
+
+            group_probe = getattr(api, "group_delay", None)
+            if callable(group_probe) and len(best_covered) >= 2:
+                try:
+                    payload = group_probe(
+                        best_name, DEFAULT_DELAY_URL, timeout_ms=3000
+                    )
+                except Exception:  # noqa: BLE001 - fall back to per-node probes
+                    payload = None
+                if isinstance(payload, dict):
+                    for name in best_covered:
+                        if name not in payload:
+                            continue
+                        try:
+                            delay = int(payload[name])
+                        except (TypeError, ValueError):
+                            delay = 0
+                        if name in pending:
+                            pending.remove(name)
+                            record(name, delay)
+
             # Delay probes are independent loopback requests; run the whole
-            # set concurrently (capped to avoid flooding a huge subscription).
-            with ThreadPoolExecutor(
-                max_workers=min(64, len(names)), thread_name_prefix="proxy-delay"
-            ) as pool:
-                list(pool.map(probe, names))
+            # remainder concurrently (capped to avoid flooding a huge
+            # subscription with hundreds of simultaneous requests).
+            if pending:
+                with ThreadPoolExecutor(
+                    max_workers=min(96, len(pending)), thread_name_prefix="proxy-delay"
+                ) as pool:
+                    list(pool.map(probe, pending))
             return results
 
         self._runner.submit(
@@ -235,11 +287,19 @@ class ProxyManager(QObject):
             # instead of repopulating the proxy page.
             self.batch_delay_finished.emit({})
             return
-        delays = results if isinstance(results, dict) else {}
-        valid = {str(name): int(delay) for name, delay in delays.items() if int(delay) > 0}
-        if valid:
-            self._record_delays(valid)
-            self._apply_delays_to_groups(valid)
+        parsed: dict[str, int] = {}
+        if isinstance(results, dict):
+            for name, delay in results.items():
+                try:
+                    parsed[str(name)] = max(0, int(delay))
+                except (TypeError, ValueError):
+                    continue
+        valid = {name: delay for name, delay in parsed.items() if delay > 0}
+        if parsed:
+            # Include zero results so nodes that just timed out stop showing
+            # a stale latency from an earlier probe.  History is recorded once
+            # per successful result in _on_batch_delay_result.
+            self._apply_delays_to_groups(parsed)
         self.groups_updated.emit(self._groups, self._nodes)
         self.node_stats.emit(dict(self._stats))
         self.batch_delay_finished.emit(valid)

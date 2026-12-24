@@ -269,10 +269,10 @@ class ProxyPage(QWidget):
         metrics_layout.addLayout(mini_row)
         detail.addWidget(metrics)
 
-        history_panel = GlassPanel(
+        self._history_panel = GlassPanel(
             self, tone="subtle", radius=16, padding=(16, 10, 16, 10), shadow=False, object_name="NodeHistory"
         )
-        history_layout = history_panel.layout()
+        history_layout = self._history_panel.layout()
         history_layout.setSpacing(3)
         history_head = QHBoxLayout()
         history_caption = QLabel("LATENCY HISTORY")
@@ -285,7 +285,35 @@ class ProxyPage(QWidget):
         history_layout.addLayout(history_head)
         self._sparkline = LatencySparkline()
         history_layout.addWidget(self._sparkline)
-        detail.addWidget(history_panel)
+        detail.addWidget(self._history_panel)
+
+        # Exit IP + city/region/ISP, filled by a third-party lookup through the
+        # current proxy when the user presses Check IP.
+        self._ip_panel = GlassPanel(
+            self, tone="subtle", radius=16, padding=(16, 10, 16, 10), shadow=False, object_name="NodeExitIp"
+        )
+        ip_layout = self._ip_panel.layout()
+        ip_layout.setSpacing(3)
+        ip_head = QHBoxLayout()
+        ip_head.setSpacing(6)
+        ip_caption = QLabel("EXIT IP")
+        ip_caption.setObjectName("MetricLabel")
+        ip_head.addWidget(ip_caption)
+        ip_head.addStretch(1)
+        self._ip_source = QLabel("")
+        self._ip_source.setObjectName("Hint")
+        ip_head.addWidget(self._ip_source)
+        ip_layout.addLayout(ip_head)
+        self._ip_value = QLabel(tr("Not checked yet"))
+        self._ip_value.setObjectName("MiniValue")
+        self._ip_value.setWordWrap(True)
+        self._ip_value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        ip_layout.addWidget(self._ip_value)
+        self._ip_detail = QLabel(tr("Check the exit city and network with a third-party IP database."))
+        self._ip_detail.setObjectName("Hint")
+        self._ip_detail.setWordWrap(True)
+        ip_layout.addWidget(self._ip_detail)
+        detail.addWidget(self._ip_panel)
 
         detail.addStretch(1)
 
@@ -733,7 +761,11 @@ class ProxyPage(QWidget):
             return
         self._ip_busy = True
         self._ip_button.setEnabled(False)
-        self._status.setText(tr("Checking the public IP…"))
+        self._status.setText(tr("Checking the exit IP and city…"))
+        self._ip_value.setText(tr("Checking…"))
+        self._ip_detail.setText(tr("Querying a third-party IP database through the current exit…"))
+        self._ip_source.setText("")
+        self._ip_panel.setToolTip("")
 
         def _finish() -> None:
             self._ip_busy = False
@@ -741,18 +773,95 @@ class ProxyPage(QWidget):
 
         def _ok(result: object) -> None:
             _finish()
-            self._status.setText(f"Public IP: {result.address}  ({result.source})")
+            self._apply_ip_result(result)
 
         def _failed(message: str) -> None:
             _finish()
+            self._ip_value.setText(tr("Check failed"))
+            self._ip_detail.setText(message)
+            self._ip_source.setText("")
+            self._ip_panel.setToolTip(message)
             self._status.setText(message)
 
         self._services.runner.submit(
-            net_tools.fetch_public_ip,
+            net_tools.fetch_ip_details,
             args=(self._proxy_server(),),
             on_success=_ok,
             on_error=_failed,
         )
+
+    def _reset_ip_card(self) -> None:
+        if not hasattr(self, "_ip_value"):
+            return
+        self._ip_value.setText(tr("Not checked yet"))
+        self._ip_detail.setText(tr("Check the exit city and network with a third-party IP database."))
+        self._ip_source.setText("")
+        self._ip_panel.setToolTip("")
+
+    def _apply_ip_result(self, result: object) -> None:
+        address = str(getattr(result, "address", "") or "").strip()
+        if not address:
+            message = tr("Check failed")
+            self._ip_value.setText(message)
+            self._ip_detail.setText(tr("The IP database returned no address."))
+            self._ip_source.setText("")
+            self._status.setText(message)
+            return
+        location = str(getattr(result, "location", "") or "").strip()
+        source = str(getattr(result, "source", "") or "").strip()
+        isp = str(getattr(result, "isp", "") or getattr(result, "org", "") or "").strip()
+        org = str(getattr(result, "org", "") or "").strip()
+        asn = str(getattr(result, "asn", "") or "").strip()
+        timezone = str(getattr(result, "timezone", "") or "").strip()
+        latitude = getattr(result, "latitude", None)
+        longitude = getattr(result, "longitude", None)
+
+        headline = f"{address} · {location}" if location else address
+        self._ip_value.setText(headline)
+        detail_parts: list[str] = []
+        if isp:
+            detail_parts.append(isp)
+        if org and org.casefold() != isp.casefold():
+            detail_parts.append(org)
+        if asn:
+            asn_label = asn if asn.upper().startswith("AS") else f"AS{asn}"
+            if not any(asn_label.casefold() in part.casefold() for part in detail_parts):
+                detail_parts.append(asn_label)
+        if not detail_parts and timezone:
+            detail_parts.append(timezone)
+        self._ip_detail.setText(
+            " · ".join(detail_parts)
+            if detail_parts
+            else tr("Location unavailable; showing public IP only.")
+        )
+        self._ip_source.setText(tr("via {source}").format(source=source) if source else "")
+
+        tooltip_lines = [tr("Exit IP: {value}").format(value=address)]
+        if location:
+            tooltip_lines.append(tr("Location: {value}").format(value=location))
+        if isp:
+            tooltip_lines.append(tr("ISP: {value}").format(value=isp))
+        if asn:
+            tooltip_lines.append(tr("ASN: {value}").format(value=asn))
+        if timezone:
+            tooltip_lines.append(tr("Timezone: {value}").format(value=timezone))
+        if latitude is not None and longitude is not None:
+            try:
+                coordinates = f"{float(latitude):.4f}, {float(longitude):.4f}"
+            except (TypeError, ValueError):
+                coordinates = ""
+            if coordinates:
+                tooltip_lines.append(tr("Coordinates: {value}").format(value=coordinates))
+        if source:
+            tooltip_lines.append(tr("Source: {value}").format(value=source))
+        self._ip_panel.setToolTip("\n".join(tooltip_lines))
+
+        status = f"Exit IP: {address}"
+        if location:
+            status += f" · {location}"
+        if source:
+            status += f"  ({source})"
+        self._status.setText(status)
 
     def _speed_test(self) -> None:
         group = self._group()
@@ -823,6 +932,7 @@ class ProxyPage(QWidget):
             self._nodes = {}
             self._rebuild_chips()
             self._node_list.clear()
+            self._reset_ip_card()
             self._update_count()
             profile = self._services.profiles.active_profile()
             if profile is not None:
@@ -848,4 +958,9 @@ class ProxyPage(QWidget):
             width = max(300, min(348, int(self.width() * 0.42)))
             if panel.width() != width:
                 panel.setFixedWidth(width)
+        # Keep the metrics, exit-IP card and actions readable in short windows;
+        # the latency sparkline is the first optional panel to yield space.
+        history = getattr(self, "_history_panel", None)
+        if history is not None:
+            history.setVisible(self.height() >= 800)
         super().resizeEvent(event)

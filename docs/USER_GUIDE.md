@@ -100,12 +100,18 @@ node or use **Use selected node**. **Test latency** runs a delay test for the gr
 In **Proxies**:
 
 - **Test all nodes** latency-tests every loaded node (across all groups), shows progress and
-  updates the per-node delay as results arrive. After the batch it sorts the current group by
+  updates the per-node delay as results arrive. The core tests the largest covering group in
+  one `/group/{name}/delay` request (all of its nodes concurrently); any remaining nodes are
+  probed in parallel (up to 96 at once). After the batch it sorts the current group by
   latency; **Sort by latency** can be toggled manually.
 - **Previous node** switches back to the node you used before the current one in the selected
   group. Clicking it again toggles between the two most recent nodes. The memory is per group
   and is kept across restarts.
 - **Speed test** is still the throughput (Mbit/s) test for one selected node.
+- **Check IP** (in the node detail panel) queries a third-party IP database through the
+  current exit and shows the exit IP, city, region, country, ISP, ASN, timezone and
+  coordinates (the EXIT IP card updates in place; hover for the full detail). If the
+  geolocation providers are unreachable it falls back to the plain public IP.
 
 ## 6. Tray and autostart
 

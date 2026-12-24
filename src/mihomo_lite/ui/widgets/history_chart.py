@@ -34,6 +34,7 @@ class HistoryChart(QWidget):
         self._values: list[tuple[date, int, int]] = []
         self._hover_index: int | None = None
         self._progress = 1.0
+        self._from_bars: list[tuple[float, float]] = []
         self._end_day: date = date.today()
         self.setMinimumHeight(140)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -83,15 +84,26 @@ class HistoryChart(QWidget):
                 continue
         if mapping == self._raw and self._values and (days is None or len(self._values) == self._days):
             return
+        previous = self._display_values()
+        previous_count = len(self._values)
         changed = mapping != self._raw
         self._raw = mapping
         self._rebuild()
         self._hover_index = None
-        if not animate or not changed or not self.isVisible() or not motion.enabled():
+        target = [(float(down), float(up)) for _, down, up in self._values]
+        if not animate or not changed or not self.isVisible() or not motion.enabled() or not target:
             self._animation.stop()
+            self._from_bars = []
             self._progress = 1.0
             self.update()
             return
+        if previous and len(previous) == len(target) and previous_count == len(target):
+            # Same date range: continue from the currently displayed heights so
+            # a live update to today's bar eases to the new total instead of
+            # dropping every bar to zero and regrowing it.
+            self._from_bars = previous
+        else:
+            self._from_bars = [(0.0, 0.0)] * len(target)
         self._animation.stop()
         self._animation.setDuration(motion.duration("chart"))
         self._progress = 0.0
@@ -106,9 +118,11 @@ class HistoryChart(QWidget):
         self._hover_index = None
         if not animate or not self.isVisible() or not motion.enabled():
             self._animation.stop()
+            self._from_bars = []
             self._progress = 1.0
             self.update()
             return
+        self._from_bars = [(0.0, 0.0)] * len(self._values)
         self._animation.stop()
         self._animation.setDuration(motion.duration("chart"))
         self._progress = 0.0
@@ -153,10 +167,25 @@ class HistoryChart(QWidget):
         super().leaveEvent(event)
 
     # -- painting ----------------------------------------------------------
+    def _display_values(self) -> list[tuple[float, float]]:
+        target = [(float(down), float(up)) for _, down, up in self._values]
+        if not target:
+            return []
+        if self._progress >= 1.0 or len(self._from_bars) != len(target):
+            return target
+        t = self._progress
+        return [
+            (
+                start[0] + (end[0] - start[0]) * t,
+                start[1] + (end[1] - start[1]) * t,
+            )
+            for start, end in zip(self._from_bars, target, strict=False)
+        ]
+
     def _display_peak(self) -> float:
         peak = 0
-        for _, down, up in self._values:
-            peak = max(peak, int((down + up) * self._progress), int(down * self._progress), int(up * self._progress))
+        for down, up in self._display_values():
+            peak = max(peak, int(down + up), int(down), int(up))
         return float(max(1, peak))
 
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
@@ -180,6 +209,7 @@ class HistoryChart(QWidget):
             return
 
         has_data = any(down or up for _, down, up in self._values)
+        displayed = self._display_values()
         peak = self._display_peak()
 
         # Grid + Y labels ---------------------------------------------------
@@ -216,7 +246,8 @@ class HistoryChart(QWidget):
         label_indices.add(count - 1)
         last_label_right = -1e9
 
-        for index, (day, down, up) in enumerate(self._values):
+        for index, (day, _raw_down, _raw_up) in enumerate(self._values):
+            down, up = displayed[index] if index < len(displayed) else (0.0, 0.0)
             slot_left = rect.left() + index * slot
             centre = slot_left + slot / 2
             hovered = self._hover_index == index
@@ -228,7 +259,7 @@ class HistoryChart(QWidget):
             group_w = bar_w * 2 + gap
             base_x = centre - group_w / 2
             for offset, value, colour in ((0.0, down, down_colour), (bar_w + gap, up, up_colour)):
-                scaled = (value / peak) * rect.height() * self._progress
+                scaled = (value / peak) * rect.height()
                 if scaled <= 0.2:
                     continue
                 bar_h = max(2.0, scaled)

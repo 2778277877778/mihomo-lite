@@ -121,7 +121,7 @@ New pages are constructed lazily by `MainWindow._ensure_page`; `Ctrl+1…8` swit
 | Page | Key elements |
 | --- | --- |
 | Dashboard | hero connection orb + connect button, live speed cards, 60 s traffic chart, four-metric strip (node/region, latency/jitter, uptime, today), IP check in header |
-| Nodes | horizontal group chips (wheel-scrollable, no visible scrollbar), search + "Fastest first" + "Reachable" filters, painted node cards, detail panel with delay badge, jitter/average/best, latency sparkline, previous node + speed test + IP check |
+| Nodes | horizontal group chips (wheel-scrollable, no visible scrollbar), search + "Fastest first" + "Reachable" filters, painted node cards, detail panel with delay badge, jitter/average/best, latency sparkline, exit-IP card (city/region/ISP/ASN), previous node + speed test + IP check |
 | Rules | Rule/Global/Direct floating switch (disabled until connected), proxy-group list with live active policy and selector combo, virtualised rule list (9k+ rules), text/type/issue filters, warning counts from the rule checker |
 | Statistics | live download/upload, session peak, today; full 2-minute chart with axes; real 7/14/30-day history bars; reset-today keeps archived days |
 | Settings | grouped glass cards: appearance & startup, network & proxy, downloads, core, about; animated toggles, styled combos/spin boxes; sticky save bar |

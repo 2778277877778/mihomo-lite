@@ -118,6 +118,10 @@ class MihomoAPI:
             "GET",
             f"/proxies/{_segment(name)}/delay",
             params={"url": url, "timeout": timeout_ms},
+            # The core's own probe timeout is timeout_ms; allow extra time for
+            # connection setup/queueing so a slow node is reported by the core
+            # instead of the client aborting the loopback request early.
+            timeout=max(8.0, timeout_ms / 1000.0 + 5.0),
         )
         if isinstance(data, dict):
             try:
@@ -131,6 +135,9 @@ class MihomoAPI:
             "GET",
             f"/group/{_segment(group)}/delay",
             params={"url": url, "timeout": timeout_ms},
+            # A group test fans out to every member inside the core and only
+            # returns once the whole batch has finished.
+            timeout=max(15.0, timeout_ms / 1000.0 + 10.0),
         )
         result: dict[str, int] = {}
         if isinstance(data, dict):
